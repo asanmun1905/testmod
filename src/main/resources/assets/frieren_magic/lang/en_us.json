@@ -24,7 +24,7 @@
   "spell.frieren_magic.zoltraak": "Zoltraak (Ordinary Offensive Magic)",
   "spell.frieren_magic.judradjim": "Judradjim (Calamity Lightning)",
   "spell.frieren_magic.vollzanbel": "Vollzanbel (Hell Fire)",
-  "spell.frieren_magic.reelseiden": "Reelseiden (Spatial Cleaving of Ãœbel)",
+  "spell.frieren_magic.reelseiden": "Reelseiden (Spatial Cleaving of Übel)",
   "spell.frieren_magic.defensive_barrier": "Hexagonal Defensive Barrier",
   "spell.frieren_magic.jilwer": "Jilwer (High-Speed Dash)",
   "spell.frieren_magic.waldgose": "Waldgose (Denken's Gale Tornado)",
@@ -34,12 +34,12 @@
   "spell.frieren_magic.rust_clean": "Metal Polishing & Rust Removal",
   "spell.frieren_magic.see_through": "Mana Sense & Matter Penetration",
   
-  "tooltip.frieren_magic.staff.desc": "Â§eStabilizes mental visualization and channels mana.",
-  "tooltip.frieren_magic.fern_staff.desc": "Â§dLightweight staff adorned with a ribbon for rapid-fire Zoltraak.",
-  "tooltip.frieren_magic.clothes_dissolving_potion.desc": "Â§d\"The potion that dissolves only clothes.\" â€” Frieren",
-  "tooltip.frieren_magic.clothes_dissolving_potion.effect": "Â§7Throw to harmlessly dissolve & unequip targets' armor.",
-  "tooltip.frieren_magic.grimoire.spell": "Â§6Inscribed Spell: Â§f%s",
-  "tooltip.frieren_magic.grimoire.desc": "Â§7Study this grimoire to master its mental visualization.",
+  "tooltip.frieren_magic.staff.desc": "§eStabilizes mental visualization and channels mana.",
+  "tooltip.frieren_magic.fern_staff.desc": "§dLightweight staff adorned with a ribbon for rapid-fire Zoltraak.",
+  "tooltip.frieren_magic.clothes_dissolving_potion.desc": "§d\"The potion that dissolves only clothes.\" — Frieren",
+  "tooltip.frieren_magic.clothes_dissolving_potion.effect": "§7Throw to harmlessly dissolve & unequip targets' armor.",
+  "tooltip.frieren_magic.grimoire.spell": "§6Inscribed Spell: §f%s",
+  "tooltip.frieren_magic.grimoire.desc": "§7Study this grimoire to master its mental visualization.",
   "key.categories.frieren_magic": "Frieren Magic",
   "key.frieren_magic.cast_defensive_barrier": "Cast Defensive Barrier (Shield)",
   "key.frieren_magic.cycle_spell": "Cycle Next Spell",
@@ -53,9 +53,9 @@
   "screen.frieren_magic.aon_draw": "AonDor Drawing",
   "gamerule.aonEasyMode": "AonDor Easy Mode",
   "gamerule.aonEasyMode.description": "Shows optional ghost guide while drawing and makes the Chasm line optional.",
-  "message.frieren_magic.study_started": "Â§bYou begin studying the concept of Â§e%sÂ§b...",
-  "message.frieren_magic.clothes_dissolved": "Â§dYour clothes have dissolved!",
-  "message.frieren_magic.mimic_trapped": "Â§cÂ¡It's a Mimic! You're trapped... Â§7(struggle to break free!)",
+  "message.frieren_magic.study_started": "§bYou begin studying the concept of §e%s§b...",
+  "message.frieren_magic.clothes_dissolved": "§dYour clothes have dissolved!",
+  "message.frieren_magic.mimic_trapped": "§c¡It's a Mimic! You're trapped... §7(struggle to break free!)",
   "entity.frieren_magic.mimic": "Mimic",
   "item.frieren_magic.mimic_spawn_egg": "Mimic Spawn Egg"
 ,
@@ -120,5 +120,6 @@
   "advancement.frieren_magic.journey.mimic.title": "A Chest with Teeth",
   "advancement.frieren_magic.journey.mimic.desc": "Defeat a mimic.",
   "advancement.frieren_magic.journey.wayfarer_camp.title": "A Roadside Respite",
-  "advancement.frieren_magic.journey.wayfarer_camp.desc": "Find a wayfarer mage’s camp."
+  "advancement.frieren_magic.journey.wayfarer_camp.desc": "Find a wayfarer mage’s camp.",
+  "tooltip.frieren_magic.grimoire.study_time": "Study time: %s s"
 }

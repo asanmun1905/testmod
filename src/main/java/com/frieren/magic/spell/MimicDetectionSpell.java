@@ -32,8 +32,8 @@ public class MimicDetectionSpell implements Spell {
         var profile = player.getData(ModAttachments.PROFILE);
         int radius = 10 + 5 * profile.getSpellMasteryLevel(getId());
         var mimics = world.getEntitiesOfClass(MimicEntity.class, player.getBoundingBox().inflate(radius),
-                e -> e.isAlive() && e.distanceToSqr(player) <= radius * radius);
-        mimics.sort(Comparator.comparingDouble(e -> e.distanceToSqr(player)));
+                e -> e.isAlive() && e.distanceToSqr(player) <= radius * radius).stream()
+                .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(player))).toList();
 
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(player.getLookAngle().scale(radius));

@@ -1,5 +1,8 @@
 package com.frieren.magic.item;
 
+import com.frieren.magic.registry.ModSpells;
+import com.frieren.magic.spell.Spell;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -9,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 public class GrimoireItem extends Item {
@@ -40,7 +44,13 @@ public class GrimoireItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.translatable("tooltip.frieren_magic.grimoire.spell", spellId));
+        Component spell = ModSpells.getSpell(spellId).map(Spell::getDisplayName)
+                .orElse(Component.literal(spellId));
+        String seconds = BigDecimal.valueOf(studyTicksRequired).divide(BigDecimal.valueOf(20))
+                .stripTrailingZeros().toPlainString();
+        tooltipComponents.add(Component.translatable("tooltip.frieren_magic.grimoire.spell", spell));
+        tooltipComponents.add(Component.translatable("tooltip.frieren_magic.grimoire.study_time", seconds)
+                .withStyle(ChatFormatting.GRAY));
         tooltipComponents.add(Component.translatable("tooltip.frieren_magic.grimoire.desc"));
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
     }

@@ -106,6 +106,7 @@ public class FlowerBedSpell implements Spell {
     private static boolean plant(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState flower) {
         if (!level.isEmptyBlock(pos)) return false;
         BlockSnapshot before = BlockSnapshot.create(level.dimension(), level, pos);
+        // Notify protection listeners before publishing this placement to neighboring blocks and clients.
         if (!level.setBlock(pos, flower, Block.UPDATE_INVISIBLE | Block.UPDATE_KNOWN_SHAPE)) return false;
         if (EventHooks.onBlockPlace(player, before, Direction.UP)) {
             before.restore(Block.UPDATE_ALL);
