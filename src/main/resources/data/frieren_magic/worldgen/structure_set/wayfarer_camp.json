@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "frieren_magic:wayfarer_camp",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 99034187,
+    "spacing": 39,
+    "separation": 17
+  }
+}

@@ -1,121 +1,76 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.entity.MimicEntity;
 import com.frieren.magic.registry.ModAttachments;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.block.AbstractChestBlock;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
-import java.util.List;
+import java.util.Comparator;
 
-/**
- * Hechizo de Percepción de Mímico (Mikheil / Detecting Mimic Spell).
- * Canónico: Hechizo detecta si un cofre es un Mímico o genuino.
- * En el mod: Muestra información sobre todos los Mímicos en un radio de 15 bloques.
- * Si hay Mímicos, los resalta con partículas rojas; si no hay, mensaje de zona segura.
- * También detecta entidades hostiles que están ocultas o inmóviles.
- */
 public class MimicDetectionSpell implements Spell {
-
-    @Override
-    public String getId() {
-        return "mimic_detection";
-    }
+    @Override public String getId() { return "mimic_detection"; }
 
     @Override
     public Component getDisplayName() {
         return Component.translatable("spell.frieren_magic.mimic_detection");
     }
 
-    @Override
-    public float getManaCost() {
-        return 8.0f;
-    }
-
-    @Override
-    public int getMinChargeTicks() {
-        return 5;
-    }
-
-    @Override
-    public int getMaxChargeTicks() {
-        return 20;
-    }
+    @Override public float getManaCost() { return 8.0f; }
+    @Override public int getMinChargeTicks() { return 5; }
+    @Override public int getMaxChargeTicks() { return 20; }
 
     @Override
     public void cast(ServerPlayer player, Level level, int chargeTicks) {
-        if (!(level instanceof ServerLevel serverLevel)) return;
-
+        if (!(level instanceof ServerLevel world)) return;
         var profile = player.getData(ModAttachments.PROFILE);
-        int masteryLevel = profile.getSpellMasteryLevel("mimic_detection");
-        double radius = 10.0 + masteryLevel * 5.0; // 15, 20, o 25
+        int radius = 10 + 5 * profile.getSpellMasteryLevel(getId());
+        var mimics = world.getEntitiesOfClass(MimicEntity.class, player.getBoundingBox().inflate(radius),
+                e -> e.isAlive() && e.distanceToSqr(player) <= radius * radius);
+        mimics.sort(Comparator.comparingDouble(e -> e.distanceToSqr(player)));
 
-        AABB searchArea = player.getBoundingBox().inflate(radius);
-
-        com.frieren.magic.network.ModNetworking.sendSpellVfx(
-                serverLevel, "mimic_detection", player.position(), player.position(), (float) radius, 18
-        );
-
-        // Buscar Mímicos
-        List<Entity> suspects = serverLevel.getEntities(player, searchArea,
-                e -> e instanceof com.frieren.magic.entity.MimicEntity ||
-                     (e instanceof Monster && !e.isAlive()));
-
-        // Buscar mímicos específicamente
-        List<com.frieren.magic.entity.MimicEntity> mimics = serverLevel.getEntities(player, searchArea,
-                e -> e instanceof com.frieren.magic.entity.MimicEntity)
-                .stream()
-                .map(e -> (com.frieren.magic.entity.MimicEntity) e)
-                .toList();
-
-        if (mimics.isEmpty()) {
-            // Área segura
-            player.displayClientMessage(
-                    Component.literal("§a[Percepción Mágica: §f¡Área segura! No se detectan Mímicos§a]"), true);
-
-            // Partículas verdes de zona segura
-            serverLevel.sendParticles(
-                    net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
-                    player.getX(), player.getY() + 1.5, player.getZ(),
-                    15, 0.5, 0.5, 0.5, 0.1
-            );
-        } else {
-            // ¡Mímicos detectados!
-            player.displayClientMessage(
-                    Component.literal("§c[¡ALERTA! Se detectan §f" + mimics.size() +
-                            " Mímico(s)§c en un radio de §f" + (int)radius + " bloques§c]"), true);
-
-            // Resaltar cada Mímico con partículas rojas
-            for (com.frieren.magic.entity.MimicEntity mimic : mimics) {
-                // Forzar despertar si el jugador tiene maestría 2+
-                if (masteryLevel >= 2 && !mimic.isAwakened()) {
-                    mimic.awaken(null);
-                }
-
-                serverLevel.sendParticles(
-                        net.minecraft.core.particles.ParticleTypes.FLAME,
-                        mimic.getX(), mimic.getY() + 1.0, mimic.getZ(),
-                        20, 0.3, 0.5, 0.3, 0.05
-                );
-                serverLevel.sendParticles(
-                        net.minecraft.core.particles.ParticleTypes.CRIT,
-                        mimic.getX(), mimic.getY() + 0.5, mimic.getZ(),
-                        10, 0.2, 0.2, 0.2, 0.1
-                );
-
-                double dist = player.distanceTo(mimic);
-                player.displayClientMessage(
-                        Component.literal(String.format("  §c→ Mímico a §f%.1f bloques §c(%.1f, %.1f, %.1f)",
-                                dist, mimic.getX(), mimic.getY(), mimic.getZ())), false);
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getLookAngle().scale(radius));
+        var block = world.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        Vec3 unobstructed = block.getLocation();
+        MimicEntity focused = null;
+        double nearestSighting = eye.distanceToSqr(unobstructed);
+        for (var mimic : mimics) {
+            var sighting = mimic.getBoundingBox().inflate(0.13).clip(eye, unobstructed);
+            if (sighting.isPresent() && eye.distanceToSqr(sighting.get()) < nearestSighting) {
+                nearestSighting = eye.distanceToSqr(sighting.get());
+                focused = mimic;
             }
         }
 
-        // XP por uso del hechizo
-        profile.addSpellXp("mimic_detection", 10 + mimics.size() * 5);
-        player.setData(ModAttachments.PROFILE, profile);
+        if (focused != null) {
+            highlight(world, player, focused);
+            player.displayClientMessage(Component.translatable("message.frieren_magic.mimic.target"), true);
+        } else if (block.getType() == HitResult.Type.BLOCK
+                && world.getBlockState(block.getBlockPos()).getBlock() instanceof AbstractChestBlock<?>) {
+            Vec3 pos = Vec3.atCenterOf(block.getBlockPos());
+            world.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, false, pos.x, pos.y + .45, pos.z,
+                    8, .26, .12, .26, .03);
+            player.displayClientMessage(Component.translatable("message.frieren_magic.mimic.real_chest", mimics.size()), true);
+        } else if (mimics.isEmpty()) {
+            player.displayClientMessage(Component.translatable("message.frieren_magic.mimic.none", radius), true);
+        } else {
+            for (var mimic : mimics.subList(0, Math.min(6, mimics.size()))) highlight(world, player, mimic);
+            player.displayClientMessage(Component.translatable("message.frieren_magic.mimic.nearby",
+                    mimics.size(), Math.round(player.distanceTo(mimics.getFirst()))), true);
+        }
+    }
+
+    private static void highlight(ServerLevel world, ServerPlayer player, MimicEntity mimic) {
+        world.sendParticles(player, ParticleTypes.FLAME, false, mimic.getX(), mimic.getY() + .66, mimic.getZ(),
+                12, .25, .22, .25, .012);
+        world.sendParticles(player, ParticleTypes.CRIT, false, mimic.getX(), mimic.getY() + .44, mimic.getZ(),
+                7, .24, .12, .24, .035);
     }
 }

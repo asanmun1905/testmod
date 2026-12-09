@@ -1,4 +1,4 @@
-﻿{
+{
   "itemGroup.frieren_magic": "Magia de Frieren",
   "item.frieren_magic.apprentice_staff": "BÃ¡culo de Aprendiz",
   "item.frieren_magic.fern_staff": "BÃ¡culo de Fern",
@@ -98,5 +98,27 @@
   "advancement.frieren_magic.aondor_combined.title": "Sintaxis Elantrina",
   "advancement.frieren_magic.aondor_combined.desc": "Encadena al menos un modificador (+ Mod) junto a un Aon principal.",
   "advancement.frieren_magic.aondor_master.title": "Maestro del Dor",
-  "advancement.frieren_magic.aondor_master.desc": "Alcanza el Nivel 5/5 de maestría en cualquier Aon."
+  "advancement.frieren_magic.aondor_master.desc": "Alcanza el Nivel 5/5 de maestría en cualquier Aon.",
+  "item.frieren_magic.grimoire_textile_cleansing": "Grimorio de limpieza textil",
+  "spell.frieren_magic.textile_cleansing": "Limpieza textil",
+  "message.frieren_magic.textile.dye_removed": "Has retirado el tinte de la armadura.",
+  "message.frieren_magic.textile.clean": "El fuego y la escarcha desaparecen. Huele a flores.",
+  "message.frieren_magic.flower.no_ground": "No hay tierra libre donde sembrar.",
+  "message.frieren_magic.flower.planted": "Flores plantadas: %s",
+  "message.frieren_magic.mimic.target": "Ese cofre es un mímico.",
+  "message.frieren_magic.mimic.real_chest": "Cofre auténtico. Mímicos en las inmediaciones: %s.",
+  "message.frieren_magic.mimic.none": "Sin mímicos detectados en %s bloques.",
+  "message.frieren_magic.mimic.nearby": "Mímicos detectados: %s. El más cercano está a %s bloques.",
+  "advancement.frieren_magic.journey.root.title": "El viaje del mago",
+  "advancement.frieren_magic.journey.root.desc": "Consigue un bastón de mago.",
+  "advancement.frieren_magic.journey.blue_moon.title": "Las flores de Himmel",
+  "advancement.frieren_magic.journey.blue_moon.desc": "Recoge una flor de luna azul.",
+  "advancement.frieren_magic.journey.first_study.title": "El primero de muchos",
+  "advancement.frieren_magic.journey.first_study.desc": "Termina de estudiar un grimorio.",
+  "advancement.frieren_magic.journey.first_class.title": "Mago de primera clase",
+  "advancement.frieren_magic.journey.first_class.desc": "Alcanza el primer rango de la Asociación.",
+  "advancement.frieren_magic.journey.mimic.title": "Un cofre con dientes",
+  "advancement.frieren_magic.journey.mimic.desc": "Derrota a un mímico.",
+  "advancement.frieren_magic.journey.wayfarer_camp.title": "Una pausa en el camino",
+  "advancement.frieren_magic.journey.wayfarer_camp.desc": "Encuentra un refugio de magos itinerantes."
 }

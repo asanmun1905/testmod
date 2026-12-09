@@ -1,4 +1,4 @@
-﻿{
+{
   "itemGroup.frieren_magic": "Frieren Magic",
   "item.frieren_magic.apprentice_staff": "Apprentice's Staff",
   "item.frieren_magic.fern_staff": "Fern's Staff",
@@ -98,5 +98,27 @@
   "advancement.frieren_magic.aondor_combined.title": "Elantrian Syntax",
   "advancement.frieren_magic.aondor_combined.desc": "Chain at least one modifier (+ Mod) with a primary Aon.",
   "advancement.frieren_magic.aondor_master.title": "Master of the Dor",
-  "advancement.frieren_magic.aondor_master.desc": "Reach Mastery Level 5/5 on any Aon."
+  "advancement.frieren_magic.aondor_master.desc": "Reach Mastery Level 5/5 on any Aon.",
+  "item.frieren_magic.grimoire_textile_cleansing": "Textile Cleansing Grimoire",
+  "spell.frieren_magic.textile_cleansing": "Textile Cleansing",
+  "message.frieren_magic.textile.dye_removed": "You removed the dye from the armor.",
+  "message.frieren_magic.textile.clean": "The fire and frost fade. A floral scent lingers.",
+  "message.frieren_magic.flower.no_ground": "There is no clear ground to plant on.",
+  "message.frieren_magic.flower.planted": "Flowers planted: %s",
+  "message.frieren_magic.mimic.target": "That chest is a mimic.",
+  "message.frieren_magic.mimic.real_chest": "A genuine chest. Mimics in the vicinity: %s.",
+  "message.frieren_magic.mimic.none": "No mimics detected within %s blocks.",
+  "message.frieren_magic.mimic.nearby": "Mimics detected: %s. The nearest is %s blocks away.",
+  "advancement.frieren_magic.journey.root.title": "A Mage’s Journey",
+  "advancement.frieren_magic.journey.root.desc": "Obtain a mage’s staff.",
+  "advancement.frieren_magic.journey.blue_moon.title": "Himmel’s Flowers",
+  "advancement.frieren_magic.journey.blue_moon.desc": "Collect a Blue Moon Weed.",
+  "advancement.frieren_magic.journey.first_study.title": "The First of Many",
+  "advancement.frieren_magic.journey.first_study.desc": "Finish studying a grimoire.",
+  "advancement.frieren_magic.journey.first_class.title": "First-Class Mage",
+  "advancement.frieren_magic.journey.first_class.desc": "Reach First Class in the Association.",
+  "advancement.frieren_magic.journey.mimic.title": "A Chest with Teeth",
+  "advancement.frieren_magic.journey.mimic.desc": "Defeat a mimic.",
+  "advancement.frieren_magic.journey.wayfarer_camp.title": "A Roadside Respite",
+  "advancement.frieren_magic.journey.wayfarer_camp.desc": "Find a wayfarer mage’s camp."
 }

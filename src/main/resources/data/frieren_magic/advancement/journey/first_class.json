@@ -1,0 +1,28 @@
+{
+  "display": {
+    "icon": {
+      "id": "frieren_magic:grimoire_textile_cleansing"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.journey.first_class.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.journey.first_class.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "reach_first_class": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "frieren_magic:journey/first_study",
+  "rewards": {
+    "loot": [
+      "frieren_magic:journey/first_class"
+    ]
+  }
+}

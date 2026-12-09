@@ -148,6 +148,9 @@ public class ModItems {
     public static final DeferredItem<GrimoireItem> GRIMOIRE_DOOM = ITEMS.register("grimoire_doom",
             () -> new GrimoireItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC), "doom", 1200));
 
+    public static final DeferredItem<GrimoireItem> GRIMOIRE_TEXTILE_CLEANSING = ITEMS.register("grimoire_textile_cleansing",
+            () -> new GrimoireItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE), "textile_cleansing", 100));
+
     public static final DeferredItem<AonGrimoireItem> AON_GRIMOIRE = ITEMS.register("aon_grimoire",
             () -> new AonGrimoireItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
 }
