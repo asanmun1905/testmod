@@ -3,6 +3,10 @@ package com.frieren.magic.client.gui;
 import com.frieren.magic.client.ClientManaData;
 import com.frieren.magic.client.ClientWizardData;
 import com.frieren.magic.client.ModKeyBindings;
+import com.frieren.magic.item.StaffItem;
+import com.frieren.magic.mana.SpellCasting;
+import com.frieren.magic.mana.WizardProfileData.Race;
+import com.frieren.magic.registry.ModSpells;
 import com.frieren.magic.network.EquipSpellPacket;
 import com.frieren.magic.network.SelectSpellPacket;
 import net.minecraft.ChatFormatting;
@@ -35,6 +39,8 @@ public class WizardMenuScreen extends Screen {
     private List<String> available = List.of();
     private String selected;
     private int maxSlots;
+    private StaffItem staff;
+    private Race race;
 
     public WizardMenuScreen() {
         super(Component.literal("Registro del Mago"));
@@ -56,6 +62,8 @@ public class WizardMenuScreen extends Screen {
                 .toList();
         selected = ClientWizardData.getSelectedSpell();
         maxSlots = ClientWizardData.getMaxSlots();
+        staff = currentStaff();
+        race = currentRace();
         equippedOffset = Math.min(equippedOffset, maxOffset(slotCount()));
         availableOffset = Math.min(availableOffset, maxOffset(available.size()));
 
@@ -86,13 +94,14 @@ public class WizardMenuScreen extends Screen {
             default -> "";
         };
         var name = FrierenUi.spellName(id);
-        addButton(x, y, columnWidth - (removable ? 20 : 0), 16, name,
+        var row = addButton(x, y, columnWidth - (removable ? 20 : 0), 16, name,
                 id.equals(selected) ? FrierenButton.Style.SELECTED : FrierenButton.Style.ROW,
                 badge, "Seleccionar " + name.getString(), button -> {
                     ClientWizardData.setSelectedSpell(id);
                     PacketDistributor.sendToServer(new SelectSpellPacket(id));
                     rebuildWidgets();
                 });
+        row.setTooltip(spellTooltip(id, "Clic para seleccionar"));
         if (removable) {
             addButton(x + columnWidth - 16, y, 16, 16, Component.literal("−"),
                     FrierenButton.Style.CONTROL, "", "Quitar " + name.getString(),
@@ -107,6 +116,77 @@ public class WizardMenuScreen extends Screen {
                 hasRoom ? "+" : "", hasRoom ? "Equipar " + name.getString() : "No hay ranuras libres",
                 b -> PacketDistributor.sendToServer(new EquipSpellPacket(id, true)));
         button.active = hasRoom;
+        button.setTooltip(spellTooltip(id, hasRoom ? "Clic para equipar" : "No hay ranuras libres"));
+    }
+
+    private StaffItem currentStaff() {
+        return minecraft == null || minecraft.player == null ? null : StaffItem.getHeldStaff(minecraft.player);
+    }
+
+    private Race currentRace() {
+        String name = ClientWizardData.getRace();
+        for (Race candidate : Race.values()) {
+            if (candidate.getDisplayName().equalsIgnoreCase(name) || candidate.name().equalsIgnoreCase(name)) {
+                return candidate;
+            }
+        }
+        return Race.HUMAN;
+    }
+
+    private Tooltip spellTooltip(String id, String action) {
+        var spell = ModSpells.getSpell(id).orElse(null);
+        Component title = FrierenUi.spellName(id);
+        if (spell == null) return Tooltip.create(title.copy().append("\n" + action));
+
+        String effect = switch (id) {
+            case "zoltraak" -> "Dispara magia ofensiva. La maestría cambia la variante.";
+            case "judradjim" -> "Lanza un rayo que daña a lo largo de su recorrido y al impactar.";
+            case "vollzanbel" -> "Proyecta un torrente de fuego en la dirección apuntada.";
+            case "reelseiden" -> "Lanza un corte de gran penetración.";
+            case "jilwer" -> "Impulsa al mago en la dirección de la mirada.";
+            case "waldgose" -> "Levanta un tornado que atrae y daña.";
+            case "bargland" -> "Fractura el suelo y golpea a los enemigos cercanos.";
+            case "sorganeil" -> "Inmoviliza a un objetivo visible.";
+            case "flower_bed" -> "Hace florecer el terreno cercano.";
+            case "rust_clean", "bronze_cleansing" -> "Limpia metales y retira la oxidación.";
+            case "see_through" -> "Revela presencias cercanas a través de obstáculos.";
+            case "mimic_detection" -> "Ayuda a distinguir mímicos de cofres reales.";
+            case "himmelsnacht" -> "Emite una onda de luz sagrada.";
+            case "goldenherz" -> "Restaura salud y limpia efectos negativos.";
+            case "black_hole" -> "Atrae entidades y colapsa en una explosión.";
+            case "catastravia" -> "Canaliza una ráfaga de agujas luminosas.";
+            case "daosdorg" -> "Incendia la zona e inflama tornados cercanos.";
+            case "nephtear" -> "Dispara lanzas de hielo que ralentizan al impactar.";
+            case "medrozobalt" -> "Desata un vórtice de cortes.";
+            case "doom" -> "Crea una singularidad que termina en una gran explosión.";
+            default -> "";
+        };
+
+        String cost = "Coste " + FrierenUi.number(SpellCasting.effectiveCost(spell.getManaCost(), staff, race)) + " MP";
+        if (spell.isSustained()) {
+            String upkeep = FrierenUi.number(20 * SpellCasting.effectiveCost(spell.getManaCostPerTick(), staff, race));
+            cost = "Sostenido " + upkeep + " MP/s";
+            if (spell.getManaCost() > 0) {
+                cost += "  ·  Toque " + FrierenUi.number(SpellCasting.effectiveCost(spell.getManaCost(), staff, race)) + " MP";
+            }
+        }
+
+        int minimum = staff == null ? spell.getMinChargeTicks() : staff.realChargeTicks(spell.getMinChargeTicks());
+        int maximum = staff == null ? spell.getMaxChargeTicks() : staff.realChargeTicks(spell.getMaxChargeTicks());
+        String charge = "Carga " + FrierenUi.number(minimum / 20.0) + " s";
+        if (maximum > minimum && !spell.isSustained()) {
+            charge = "Carga " + FrierenUi.number(minimum / 20.0) + "–" + FrierenUi.number(maximum / 20.0) + " s";
+        }
+        if ("catastravia".equals(id)) charge += "  ·  Gran Mago";
+        String staffInfo = "Sujeta un bastón para lanzar.";
+        if (staff != null && minecraft != null && minecraft.player != null) {
+            var player = minecraft.player;
+            var held = player.getMainHandItem().getItem() instanceof StaffItem
+                    ? player.getMainHandItem() : player.getOffhandItem();
+            staffInfo = held.getHoverName().getString();
+        }
+        return Tooltip.create(title.copy().append("\n" + effect + "\n" + cost + "\n" + charge
+                + "\n" + staffInfo + "\n" + action));
     }
 
     private FrierenButton addButton(int x, int y, int w, int h, Component label, FrierenButton.Style style,
@@ -132,7 +212,7 @@ public class WizardMenuScreen extends Screen {
         if (!equipped.equals(ClientWizardData.getEquippedSpells())
                 || !unlocked.equals(ClientWizardData.getUnlockedSpells())
                 || !Objects.equals(selected, ClientWizardData.getSelectedSpell())
-                || maxSlots != ClientWizardData.getMaxSlots()) {
+                || maxSlots != ClientWizardData.getMaxSlots() || staff != currentStaff() || race != currentRace()) {
             rebuildWidgets();
         }
     }

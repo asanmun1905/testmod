@@ -3,12 +3,15 @@ package com.frieren.magic.command;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.event.ManaServerEvents;
 import com.frieren.magic.mana.ManaData;
+import com.frieren.magic.mana.MagicPractice;
+import com.frieren.magic.mana.SpellCasting;
 import com.frieren.magic.mana.WizardProfileData.MageRank;
 import com.frieren.magic.mana.WizardProfileData.Race;
 import com.frieren.magic.network.ModNetworking;
 import com.frieren.magic.network.OpenRaceSelectionPacket;
 import com.frieren.magic.registry.ModAttachments;
 import com.frieren.magic.registry.ModSpells;
+import com.frieren.magic.registry.ModEntities;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -51,22 +54,31 @@ public class FrierenCommands {
 
     private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("frieren")
-                .requires(src -> src.hasPermission(2))
+
+                .then(Commands.literal("practice")
+                        .then(Commands.literal("start").executes(ctx ->
+                                MagicPractice.setActive(ctx.getSource().getPlayerOrException(), true)))
+                        .then(Commands.literal("stop").executes(ctx ->
+                                MagicPractice.setActive(ctx.getSource().getPlayerOrException(), false)))
+                        .then(Commands.literal("stats").executes(ctx ->
+                                MagicPractice.show(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.literal("target").requires(src -> src.hasPermission(2))
+                                .executes(ctx -> spawnPracticeTarget(ctx.getSource().getPlayerOrException()))))
 
                 // /frieren race <human|elf|dwarf|demon>
-                .then(Commands.literal("race")
+                .then(Commands.literal("race").requires(src -> src.hasPermission(2))
                         .then(Commands.argument("race", StringArgumentType.word())
                                 .suggests(RACE_SUGGESTIONS)
                                 .executes(ctx -> setRace(ctx.getSource(), StringArgumentType.getString(ctx, "race")))))
 
                 // /frieren rank <apprentice|third_class|second_class|first_class|great_mage>
-                .then(Commands.literal("rank")
+                .then(Commands.literal("rank").requires(src -> src.hasPermission(2))
                         .then(Commands.argument("rank", StringArgumentType.word())
                                 .suggests(RANK_SUGGESTIONS)
                                 .executes(ctx -> setRank(ctx.getSource(), StringArgumentType.getString(ctx, "rank")))))
 
                 // /frieren spell <unlockall|reset|unlock <id>>
-                .then(Commands.literal("spell")
+                .then(Commands.literal("spell").requires(src -> src.hasPermission(2))
                         .then(Commands.literal("unlockall")
                                 .executes(ctx -> unlockAllSpells(ctx.getSource())))
                         .then(Commands.literal("reset")
@@ -77,14 +89,14 @@ public class FrierenCommands {
                                         .executes(ctx -> unlockSpell(ctx.getSource(), StringArgumentType.getString(ctx, "spell_id"))))))
 
                 // /frieren zoltraak <single|rapid|large|auto>
-                .then(Commands.literal("zoltraak")
+                .then(Commands.literal("zoltraak").requires(src -> src.hasPermission(2))
                         .then(Commands.argument("variant", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
                                         java.util.List.of("single", "rapid", "large", "auto"), builder))
                                 .executes(ctx -> setZoltraakVariant(ctx.getSource(), StringArgumentType.getString(ctx, "variant")))))
 
                 // /frieren mana <full|set <amount>>
-                .then(Commands.literal("mana")
+                .then(Commands.literal("mana").requires(src -> src.hasPermission(2))
                         .then(Commands.literal("full")
                                 .executes(ctx -> fillMana(ctx.getSource())))
                         .then(Commands.literal("set")
@@ -92,15 +104,31 @@ public class FrierenCommands {
                                         .executes(ctx -> setMana(ctx.getSource(), FloatArgumentType.getFloat(ctx, "amount"))))))
 
                 // /frieren xp add <amount>
-                .then(Commands.literal("xp")
+                .then(Commands.literal("xp").requires(src -> src.hasPermission(2))
                         .then(Commands.literal("add")
                                 .then(Commands.argument("amount", IntegerArgumentType.integer(1))
                                         .executes(ctx -> addXp(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "amount"))))))
 
                 // /frieren race_menu
-                .then(Commands.literal("race_menu")
+                .then(Commands.literal("race_menu").requires(src -> src.hasPermission(2))
                         .executes(ctx -> openRaceMenu(ctx.getSource())))
         );
+    }
+
+    private static int spawnPracticeTarget(ServerPlayer player) {
+        var world = player.serverLevel();
+        var dummy = ModEntities.ZOLTRAAK_SINGLE_CASTER.get().create(world);
+        if (dummy == null) return 0;
+        var pos = player.position().add(player.getLookAngle().multiply(1, 0, 1).normalize().scale(3));
+        dummy.moveTo(pos.x, pos.y, pos.z, player.getYRot() + 180, 0);
+        if (!world.noCollision(dummy)) {
+            player.displayClientMessage(Component.literal("Deja tres bloques libres delante de ti."), false);
+            return 0;
+        }
+        dummy.addTag(MagicPractice.TARGET_TAG);
+        dummy.setCustomName(Component.literal("Muñeco de prácticas"));
+        dummy.setCustomNameVisible(true);
+        return world.addFreshEntity(dummy) ? 1 : 0;
     }
 
     private static int setZoltraakVariant(CommandSourceStack source, String variant) {
@@ -262,6 +290,7 @@ public class FrierenCommands {
         ServerPlayer player = source.getPlayer();
         if (player == null) return 0;
 
+        player.getData(ModAttachments.MAGIC_SESSION).racePreviewUntil = SpellCasting.clock(player) + 20 * 60;
         PacketDistributor.sendToPlayer(player, new OpenRaceSelectionPacket());
         return 1;
     }

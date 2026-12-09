@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.ModConfig;
 import com.frieren.magic.network.ModNetworking;
 import net.minecraft.core.BlockPos;
@@ -110,7 +111,7 @@ public class VollzanbelSpell implements Spell {
             for (LivingEntity target : targets) {
                 DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, "vollzanbel", look);
                 target.setRemainingFireTicks(160);
-                target.hurt(serverLevel.damageSources().inFire(), pulsedDmg);
+                MagicPractice.hit(player, target, serverLevel.damageSources().inFire(), pulsedDmg);
                 target.invulnerableTime = 0;
             }
             if (hit.getType() != HitResult.Type.MISS
@@ -182,7 +183,7 @@ public class VollzanbelSpell implements Spell {
                 e -> e != player && e.isAlive());
         for (LivingEntity target : targets) {
             target.setRemainingFireTicks(180);
-            target.hurt(serverLevel.damageSources().inFire(), damage);
+            MagicPractice.hit(player, target, serverLevel.damageSources().inFire(), damage);
         }
 
         ModNetworking.sendSpellVfx(serverLevel, "vollzanbel_impact", start, end, coneRadius, 22);

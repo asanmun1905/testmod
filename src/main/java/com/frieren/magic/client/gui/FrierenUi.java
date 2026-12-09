@@ -40,6 +40,11 @@ public final class FrierenUi {
                 .orElseGet(() -> Component.literal(id == null ? "—" : id.replace('_', ' ')));
     }
 
+    public static String number(double value) {
+        double rounded = Math.round(value * 100.0) / 100.0;
+        return rounded == (long) rounded ? Long.toString((long) rounded) : Double.toString(rounded).replace('.', ',');
+    }
+
     public static String shortcut(KeyMapping key) {
         return "[" + key.getTranslatedKeyMessage().getString() + "]";
     }

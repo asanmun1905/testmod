@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.entity.ZoltraakProjectileEntity;
 import com.frieren.magic.item.FernStaffItem;
 import com.frieren.magic.item.StaffItem;
@@ -156,7 +157,7 @@ public class ZoltraakSpell implements Spell {
                     e -> e != player && e.isAlive() && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
             for (LivingEntity target : targets) {
                 DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, isLarge ? "zoltraak_large" : "zoltraak_single", look);
-                target.hurt(serverLevel.damageSources().magic(), tickDamage);
+                MagicPractice.hit(player, target, serverLevel.damageSources().magic(), tickDamage);
                 target.invulnerableTime = 0;
                 if (knockback > 0.01) {
                     Vec3 push = look.scale(knockback * 0.35).add(0, knockback * 0.08, 0);
@@ -237,7 +238,7 @@ public class ZoltraakSpell implements Spell {
                         e -> e != player && e.isAlive() && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
                 for (LivingEntity target : targets) {
                     DefensiveBarrierSpell.notifyBarrierSpellHit(sl, target, "zoltraak_large", look);
-                    target.hurt(sl.damageSources().magic(), damage);
+                    MagicPractice.hit(player, target, sl.damageSources().magic(), damage);
                     target.invulnerableTime = 0;
                     if (knockback > 0.01) {
                         Vec3 push = look.scale(knockback).add(0, knockback * 0.15, 0);

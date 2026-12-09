@@ -207,6 +207,13 @@ public class WizardProfileData {
         }
     }
 
+    public boolean completeGrimoireStudy(String spellId) {
+        if (hasUnlockedSpell(spellId)) return false;
+        unlockSpell(spellId);
+        addSpellXp(spellId, 50);
+        return true;
+    }
+
     public boolean equipSpell(String spellId) {
         if (!unlockedSpells.contains(spellId) || "defensive_barrier".equals(spellId) || "flight".equals(spellId)) return false;
         if (equippedSpells.contains(spellId)) return true;

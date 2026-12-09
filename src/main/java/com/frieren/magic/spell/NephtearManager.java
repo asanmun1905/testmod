@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.network.ModNetworking;
 import com.frieren.magic.network.SyncNephtearPacket;
@@ -186,7 +187,7 @@ public class NephtearManager {
 
         if (best != null && bestDist <= blockDist) {
             DefensiveBarrierSpell.notifyBarrierSpellHit(level, best, "nephtear", to.subtract(from));
-            best.hurt(level.damageSources().magic(), 8.0f);
+            MagicPractice.hit(level, spear.ownerId, best, level.damageSources().magic(), 8.0f);
             best.invulnerableTime = 0;
             best.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
             best.setTicksFrozen(Math.min(200, best.getTicksFrozen() + 70));

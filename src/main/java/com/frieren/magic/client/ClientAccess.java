@@ -4,8 +4,14 @@ import com.frieren.magic.client.gui.GrimoireStudyScreen;
 import net.minecraft.client.Minecraft;
 
 public class ClientAccess {
-    public static void openGrimoireScreen(String spellId) {
-        Minecraft.getInstance().setScreen(new GrimoireStudyScreen(spellId));
+    public static void openGrimoireScreen(String spellId, boolean offHand, int studyTicks) {
+        Minecraft.getInstance().setScreen(new GrimoireStudyScreen(spellId, offHand, studyTicks));
+    }
+
+    public static void syncGrimoireStudy(String spellId, int percent) {
+        if (Minecraft.getInstance().screen instanceof GrimoireStudyScreen screen) {
+            screen.updateStudy(spellId, percent);
+        }
     }
 
     public static void openAonGrimoireScreen() {

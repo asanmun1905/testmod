@@ -37,6 +37,17 @@ public class WizardProfileTest {
     }
 
     @Test
+    @DisplayName("Un grimorio otorga su bonificación una sola vez")
+    void testGrimoireStudyRewardsFirstUnlockOnly() {
+        assertFalse(profile.completeGrimoireStudy("zoltraak"));
+        assertTrue(profile.completeGrimoireStudy("judradjim"));
+        assertFalse(profile.completeGrimoireStudy("judradjim"));
+        assertTrue(profile.hasUnlockedSpell("judradjim"));
+        assertTrue(profile.getEquippedSpells().contains("judradjim"));
+        assertEquals(50, profile.getTotalMagicXp());
+    }
+
+    @Test
     @DisplayName("La magia defensiva debe ser innata y NO ocupar ranura ordinaria")
     void testDefensiveBarrierNotInSlots() {
         profile.unlockSpell("defensive_barrier");

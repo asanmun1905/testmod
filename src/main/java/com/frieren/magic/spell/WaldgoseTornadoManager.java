@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.network.SyncWaldgosePacket;
 import net.minecraft.core.BlockPos;
@@ -215,7 +216,7 @@ public class WaldgoseTornadoManager {
                 double horiz = Math.hypot(target.getX() - base.x, target.getZ() - base.z);
                 if (horiz <= pullR * 0.88) {
                     DefensiveBarrierSpell.notifyBarrierSpellHit(level, target, inst.ignited ? "vollzanbel" : "wind_fire", target.position().subtract(base));
-                    target.hurt(inst.ignited ? level.damageSources().inFire() : level.damageSources().magic(), dmg);
+                    MagicPractice.hit(level, inst.ownerId, target, inst.ignited ? level.damageSources().inFire() : level.damageSources().magic(), dmg);
                     if (inst.ignited) {
                         target.invulnerableTime = 0;
                     }

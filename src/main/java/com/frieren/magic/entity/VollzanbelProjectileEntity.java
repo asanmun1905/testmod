@@ -1,5 +1,6 @@
 package com.frieren.magic.entity;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.registry.ModEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -75,7 +76,7 @@ public class VollzanbelProjectileEntity extends ThrowableItemProjectile {
         if (result.getEntity() instanceof LivingEntity target && !this.level().isClientSide) {
             // Fuego infernal de Vollzanbel
             target.setRemainingFireTicks(200); // 10 segundos de fuego
-            target.hurt(this.damageSources().inFire(), this.damage);
+            MagicPractice.hit(getOwner(), target, this.damageSources().inFire(), this.damage);
             
             if (this.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 1, 0, 0, 0, 0);

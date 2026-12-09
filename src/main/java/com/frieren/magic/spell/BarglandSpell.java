@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -64,7 +65,7 @@ public class BarglandSpell implements Spell {
         for (LivingEntity target : targets) {
             // Empalar y lanzar hacia arriba con violencia de roca
             target.setDeltaMovement(new Vec3(0, 1.25, 0));
-            target.hurt(serverLevel.damageSources().fallingBlock(player), 24.0f);
+            MagicPractice.hit(player, target, serverLevel.damageSources().fallingBlock(player), 24.0f);
             target.hasImpulse = true;
         }
 

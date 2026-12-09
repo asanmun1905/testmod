@@ -107,4 +107,8 @@ public class BlackHoleSpell implements Spell {
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.0f, 0.5f);
     }
+    @Override
+    public void onCancelSustained(ServerPlayer player, Level level, int activeTicks) {
+        CHARGE_TICKS.remove(player.getUUID());
+    }
 }

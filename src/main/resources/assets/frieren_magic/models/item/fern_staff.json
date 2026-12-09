@@ -1,6 +1,14 @@
 {
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "frieren_magic:item/fern_staff"
+  "loader": "neoforge:separate_transforms",
+  "base": {
+    "parent": "frieren_magic:item/fern_staff_3d"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "frieren_magic:item/fern_staff"
+      }
+    }
   }
 }
