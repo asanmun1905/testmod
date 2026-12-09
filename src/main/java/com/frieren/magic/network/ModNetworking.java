@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public class ModNetworking {
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
 
         // Paquete de Servidor -> Cliente (Sincronización de Maná)
         registrar.playToClient(
@@ -214,51 +214,23 @@ public class ModNetworking {
                 }
         );
 
-        // Paquete de Cliente -> Servidor (Lanzar Hechizo Canalizado)
-        registrar.playToServer(
-                CastSpellPacket.TYPE,
-                CastSpellPacket.STREAM_CODEC,
-                (packet, context) -> {
-                    context.enqueueWork(() -> {
-                        if (context.player() instanceof ServerPlayer serverPlayer) {
-                            com.frieren.magic.registry.ModSpells.getSpell(packet.spellId()).ifPresent(spell -> {
-                                ManaData mana = serverPlayer.getData(ModAttachments.MANA);
-                                var profile = serverPlayer.getData(ModAttachments.PROFILE);
-                                float effectiveManaCost = spell.getManaCost()
-                                        * com.frieren.magic.item.StaffItem.getHeldManaEfficiencyModifier(serverPlayer)
-                                        * profile.getRace().getManaCostMultiplier();
-                                if (mana.getCurrentMana() >= effectiveManaCost) {
-                                    mana.consumeMana(effectiveManaCost);
-                                    spell.cast(serverPlayer, serverPlayer.serverLevel(), packet.chargedTicks());
-                                    // Ganar XP de maestría con el hechizo (Humanos aprenden más rápido)
-                                    int gainedXp = Math.max(1, Math.round(5 * profile.getRace().getXpGainMultiplier()));
-                                    profile.addSpellXp(spell.getId(), gainedXp);
-                                    syncManaToPlayer(serverPlayer);
-                                    syncProfileToPlayer(serverPlayer);
-                                } else {
-                                    serverPlayer.displayClientMessage(Component.literal("§c[Maná insuficiente]"), true);
-                                }
-                            });
-                        }
-                    });
-                }
-        );
+        registrar.playToServer(CastSpellPacket.TYPE, CastSpellPacket.STREAM_CODEC,
+                (packet, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        com.frieren.magic.mana.SpellCasting.queueQuick(player, packet.slot());
+                    }
+                }));
 
-        // Paquete de Cliente -> Servidor (Comprender Grimorio)
-        registrar.playToServer(
-                StudySpellPacket.TYPE,
-                StudySpellPacket.STREAM_CODEC,
-                (packet, context) -> {
-                    context.enqueueWork(() -> {
-                        if (context.player() instanceof ServerPlayer serverPlayer) {
-                            var profile = serverPlayer.getData(ModAttachments.PROFILE);
-                            profile.unlockSpell(packet.spellId());
-                            profile.addSpellXp(packet.spellId(), 50); // Bonificación de estudio
-                            syncProfileToPlayer(serverPlayer);
-                        }
-                    });
-                }
-        );
+        registrar.playToServer(StudySpellPacket.TYPE, StudySpellPacket.STREAM_CODEC,
+                (packet, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        com.frieren.magic.mana.GrimoireStudy.handle(player, packet);
+                    }
+                }));
+
+        registrar.playToClient(SyncGrimoireStudyPacket.TYPE, SyncGrimoireStudyPacket.STREAM_CODEC,
+                (packet, context) -> context.enqueueWork(() ->
+                        com.frieren.magic.client.ClientAccess.syncGrimoireStudy(packet.spellId(), packet.percent())));
 
         // Paquete de Cliente -> Servidor (Seleccionar Hechizo Activo)
         registrar.playToServer(
@@ -328,8 +300,12 @@ public class ModNetworking {
                     context.enqueueWork(() -> {
                         if (context.player() instanceof ServerPlayer serverPlayer) {
                             try {
-                                var race = com.frieren.magic.mana.WizardProfileData.Race.valueOf(packet.raceName().toUpperCase());
+                                var race = com.frieren.magic.mana.WizardProfileData.Race.valueOf(packet.raceName().toUpperCase(java.util.Locale.ROOT));
                                 var profile = serverPlayer.getData(ModAttachments.PROFILE);
+                                var session = serverPlayer.getData(ModAttachments.MAGIC_SESSION);
+                                if (profile.hasChosenRace() && (!serverPlayer.hasPermissions(2)
+                                        || session.racePreviewUntil <= com.frieren.magic.mana.SpellCasting.clock(serverPlayer))) return;
+                                session.racePreviewUntil = 0;
                                 profile.setRace(race);
                                 profile.setHasChosenRace(true);
 

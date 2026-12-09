@@ -1,6 +1,7 @@
 package com.frieren.magic.entity;
 
 import com.frieren.magic.ModConfig;
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.network.ModNetworking;
 import com.frieren.magic.registry.ModEntities;
 import com.frieren.magic.registry.ModItems;
@@ -12,6 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.PathfinderMob;
@@ -34,6 +36,9 @@ public class SpellCasterDummyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Float> DATA_BARRIER_INTEGRITY =
             SynchedEntityData.defineId(SpellCasterDummyEntity.class, EntityDataSerializers.FLOAT);
 
+    private static final EntityDataAccessor<Boolean> DATA_PRACTICE_TARGET =
+            SynchedEntityData.defineId(SpellCasterDummyEntity.class, EntityDataSerializers.BOOLEAN);
+
     private static final float MAX_BARRIER_MANA = 4500.0f;
     private float barrierMana = MAX_BARRIER_MANA;
     private int ticksSinceLastBarrierHit = 100;
@@ -47,6 +52,7 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(DATA_BARRIER_BROKEN_TICKS, 0);
         builder.define(DATA_BARRIER_INTEGRITY, 1.0f);
+        builder.define(DATA_PRACTICE_TARGET, false);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -57,6 +63,7 @@ public class SpellCasterDummyEntity extends PathfinderMob {
     }
 
     public String getSpellId() {
+        if (this.entityData.get(DATA_PRACTICE_TARGET)) return "practice_target";
         EntityType<?> type = this.getType();
         if (type == ModEntities.ZOLTRAAK_RAPID_CASTER.get()) return "zoltraak_rapid";
         if (type == ModEntities.ZOLTRAAK_LARGE_CASTER.get()) return "zoltraak_large";
@@ -119,6 +126,12 @@ public class SpellCasterDummyEntity extends PathfinderMob {
     }
 
     @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (MagicPractice.isTarget(this)) amount = Math.min(amount, Math.max(0, getHealth() - 1));
+        return super.hurt(source, amount);
+    }
+
+    @Override
     public void tick() {
         super.tick();
         this.setXRot(0.0f);
@@ -130,6 +143,13 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         this.setDeltaMovement(0.0, this.getDeltaMovement().y, 0.0);
 
         if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
+            boolean practice = MagicPractice.isTarget(this);
+            this.entityData.set(DATA_PRACTICE_TARGET, practice);
+            if (practice) {
+                this.setHealth(this.getMaxHealth());
+                this.setRemainingFireTicks(0);
+                return;
+            }
             if (this.getMainHandItem().isEmpty()) {
                 this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.ELVEN_STAFF.get()));
             }

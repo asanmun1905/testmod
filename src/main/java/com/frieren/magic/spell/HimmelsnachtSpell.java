@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.mana.ManaData;
 import com.frieren.magic.registry.ModAttachments;
 import net.minecraft.core.particles.ParticleTypes;
@@ -92,7 +93,7 @@ public class HimmelsnachtSpell implements Spell {
             double distFactor = target.distanceTo(player) / radius;
             dmg *= (1.0f - (float)distFactor * 0.3f);
 
-            target.hurt(level.damageSources().magic(), dmg);
+            MagicPractice.hit(player, target, level.damageSources().magic(), dmg);
             // Knockback hacia afuera
             Vec3 dir = target.position().subtract(player.position()).normalize();
             target.addDeltaMovement(dir.scale(0.5 + masteryLevel * 0.3));

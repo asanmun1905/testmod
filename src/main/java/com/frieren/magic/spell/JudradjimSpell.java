@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -66,7 +67,7 @@ public class JudradjimSpell implements Spell {
                     e -> e != player && e.isAlive() && isNearSegment(e.position(), staffTip, targetPos, 2.6));
             for (LivingEntity target : beamTargets) {
                 DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, "judradjim", look);
-                target.hurt(serverLevel.damageSources().lightningBolt(), 9.0f);
+                MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 9.0f);
                 target.invulnerableTime = 0;
             }
 
@@ -74,7 +75,7 @@ public class JudradjimSpell implements Spell {
             AABB impactArea = new AABB(targetPos.x - radius, targetPos.y - radius, targetPos.z - radius,
                     targetPos.x + radius, targetPos.y + radius, targetPos.z + radius);
             for (LivingEntity target : serverLevel.getEntitiesOfClass(LivingEntity.class, impactArea, e -> e != player && e.isAlive())) {
-                target.hurt(serverLevel.damageSources().lightningBolt(), 7.5f);
+                MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 7.5f);
                 target.setRemainingFireTicks(60);
             }
 
@@ -150,7 +151,7 @@ public class JudradjimSpell implements Spell {
         List<LivingEntity> beamTargets = serverLevel.getEntitiesOfClass(LivingEntity.class, beamBoundingBox,
                 e -> e != player && isNearSegment(e.position(), staffTip, targetPos, 2.0));
         for (LivingEntity target : beamTargets) {
-            target.hurt(serverLevel.damageSources().lightningBolt(), 18.0f);
+            MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 18.0f);
         }
 
         // 4. Cataclismo e impacto final en el objetivo
@@ -160,7 +161,7 @@ public class JudradjimSpell implements Spell {
 
         List<LivingEntity> targets = serverLevel.getEntitiesOfClass(LivingEntity.class, impactArea, e -> e != player);
         for (LivingEntity target : targets) {
-            target.hurt(serverLevel.damageSources().lightningBolt(), 30.0f);
+            MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 30.0f);
             target.setRemainingFireTicks(100);
         }
 

@@ -12,6 +12,10 @@ public class ModAttachments {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, FrierenMagic.MOD_ID);
 
+    public static final Supplier<AttachmentType<com.frieren.magic.mana.PlayerMagicSession>> MAGIC_SESSION =
+            ATTACHMENT_TYPES.register("magic_session", () -> AttachmentType.builder(
+                    com.frieren.magic.mana.PlayerMagicSession::new).build());
+
     public static final Supplier<AttachmentType<ManaData>> MANA = ATTACHMENT_TYPES.register(
             "mana",
             () -> AttachmentType.builder(ManaData::new)

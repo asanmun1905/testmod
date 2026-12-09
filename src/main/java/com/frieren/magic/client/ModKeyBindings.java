@@ -161,11 +161,8 @@ public class ModKeyBindings {
     }
 
     private static void castQuickSpellIndex(int index, Minecraft mc) {
-        List<String> spells = ClientWizardData.getSpells();
-        if (index < spells.size()) {
-            String spellId = spells.get(index);
-            PacketDistributor.sendToServer(new CastSpellPacket(spellId, 25));
-            mc.player.displayClientMessage(Component.literal("§b* Activando " + spellId.toUpperCase() + " *"), true);
+        if (mc.screen == null && index < ClientWizardData.getSpells().size()) {
+            PacketDistributor.sendToServer(new CastSpellPacket(index));
         }
     }
 }

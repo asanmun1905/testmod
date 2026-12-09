@@ -45,4 +45,8 @@ public interface Spell {
      */
     default void onReleaseSustained(ServerPlayer player, Level level, int activeTicks) {
     }
+    /** Clears sustained state when the staff use ends without a valid release. */
+    default void onCancelSustained(ServerPlayer player, Level level, int activeTicks) {
+        onReleaseSustained(player, level, activeTicks);
+    }
 }

@@ -1,11 +1,10 @@
 package com.frieren.magic.item;
 
 import com.frieren.magic.mana.ManaData;
-import com.frieren.magic.network.CastSpellPacket;
+import com.frieren.magic.mana.MagicPractice;
+import com.frieren.magic.mana.SpellCasting;
 import com.frieren.magic.network.ModNetworking;
-import com.frieren.magic.network.SyncSustainedCastPacket;
 import com.frieren.magic.registry.ModAttachments;
-import com.frieren.magic.registry.ModSpells;
 import com.frieren.magic.spell.Spell;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -86,15 +84,9 @@ public class StaffItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack itemstack = player.getItemInHand(hand);
-        ManaData mana = player.getData(ModAttachments.MANA);
-
-        if (mana.getCurrentMana() < 5.0f) {
-            if (level.isClientSide) {
-                player.displayClientMessage(Component.literal("§c[Maná insuficiente para visualizar el hechizo]"), true);
-            }
+        if (player instanceof ServerPlayer serverPlayer && SpellCasting.beginStaff(serverPlayer, hand) == null) {
             return InteractionResultHolder.fail(itemstack);
         }
-
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(itemstack);
     }
@@ -103,93 +95,84 @@ public class StaffItem extends Item {
         return (int) (duration * castSpeedModifier);
     }
 
+    public int effectiveChargeTicks(int duration) {
+        return computeEffectiveChargeTicks(Math.max(0, duration));
+    }
+
+    public int realChargeTicks(int effectiveTicks) {
+        return effectiveTicks <= computeEffectiveChargeTicks(0) ? 0
+                : (int) Math.ceil(effectiveTicks / (double) castSpeedModifier);
+    }
+
     @Override
-    public void onUseTick(Level level, LivingEntity livingEntity, ItemStack stack, int remainingUseDuration) {
-        if (level.isClientSide || !(livingEntity instanceof ServerPlayer serverPlayer)) {
+    public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int remainingUseDuration) {
+        if (!(entity instanceof ServerPlayer player)) return;
+        var session = player.getData(ModAttachments.MAGIC_SESSION);
+        var cast = session.staff;
+        if (cast == null || cast.item.stack() != stack || !SpellCasting.stillHolding(player, cast.item)
+                || !SpellCasting.canCast(player, cast.spell)
+                || !cast.spell.getId().equals(player.getData(ModAttachments.PROFILE).getSelectedSpell())) return;
+        Spell spell = cast.spell;
+        int elapsed = (int) (SpellCasting.clock(player) - cast.startedAt);
+        if (!spell.isSustained() || effectiveChargeTicks(elapsed) < spell.getMinChargeTicks()) return;
+
+        var profile = player.getData(ModAttachments.PROFILE);
+        if ("catastravia".equals(spell.getId()) && profile.getRank()
+                != com.frieren.magic.mana.WizardProfileData.MageRank.GREAT_MAGE) {
+            player.stopUsingItem();
+            player.displayClientMessage(Component.literal("Catastravia requiere el rango Gran Mago de la Era Mítica."), true);
+            return;
+        }
+        ManaData mana = player.getData(ModAttachments.MANA);
+        float cost = SpellCasting.effectiveCost(spell.getManaCostPerTick(), this, profile.getRace());
+        if (!mana.consumeMana(cost)) {
+            player.stopUsingItem();
+            player.displayClientMessage(Component.literal("Maná insuficiente para mantener el hechizo."), true);
             return;
         }
 
-        int duration = this.getUseDuration(stack, livingEntity) - remainingUseDuration;
-        int effectiveTicks = computeEffectiveChargeTicks(duration);
-
-        var profile = serverPlayer.getData(ModAttachments.PROFILE);
-        String selectedId = profile.getSelectedSpell();
-        Spell spell = ModSpells.getSpell(selectedId).orElse(null);
-        if (spell == null || !spell.isSustained()) {
-            return;
+        int activeTicks = cast.activeTicks++;
+        MagicPractice.recordCast(player, spell, cost, elapsed);
+        spell.tickSustained(player, level, activeTicks);
+        if (activeTicks % 8 == 0 && !"zoltraak".equals(spell.getId())) {
+            ModNetworking.syncSustainedCast(player, spell.getId(), true);
         }
-
-        if (effectiveTicks < spell.getMinChargeTicks()) {
-            return;
-        }
-
-        ManaData mana = serverPlayer.getData(ModAttachments.MANA);
-        float costPerTick = spell.getManaCostPerTick()
-                * this.manaEfficiencyModifier
-                * profile.getRace().getManaCostMultiplier();
-
-        if (mana.getCurrentMana() < costPerTick) {
-            serverPlayer.stopUsingItem();
-            ModNetworking.syncSustainedCast(serverPlayer, selectedId, false);
-            serverPlayer.displayClientMessage(Component.literal("§c[Maná insuficiente para mantener el hechizo]"), true);
-            return;
-        }
-
-        mana.consumeMana(costPerTick);
-        int activeTicks = Math.max(0, duration - Math.max(1, (int) Math.ceil(spell.getMinChargeTicks() / Math.max(0.1f, castSpeedModifier))));
-        spell.tickSustained(serverPlayer, level, activeTicks);
-
-        if ((activeTicks == 0 || activeTicks % 8 == 0) && !"zoltraak".equals(selectedId)) {
-            ModNetworking.syncSustainedCast(serverPlayer, selectedId, true);
-        }
-
-        if (duration % 4 == 0) {
-            int gainedXp = Math.max(1, Math.round(2 * profile.getRace().getXpGainMultiplier()));
-            profile.addSpellXp(selectedId, gainedXp);
-            ModNetworking.syncManaToPlayer(serverPlayer);
-            ModNetworking.syncProfileToPlayer(serverPlayer);
+        if (activeTicks % 4 == 0) {
+            int xp = Math.max(1, Math.round(2 * profile.getRace().getXpGainMultiplier()));
+            profile.addSpellXp(spell.getId(), xp);
+            ModNetworking.syncManaToPlayer(player);
+            ModNetworking.syncProfileToPlayer(player);
         }
     }
 
     @Override
-    public void releaseUsing(ItemStack stack, Level level, LivingEntity livingEntity, int timeCharged) {
-        if (livingEntity instanceof Player player) {
-            int duration = this.getUseDuration(stack, livingEntity) - timeCharged;
-            int effectiveTicks = computeEffectiveChargeTicks(duration);
-
-            if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-                var profile = serverPlayer.getData(ModAttachments.PROFILE);
-                String selectedId = profile.getSelectedSpell();
-                Spell spell = ModSpells.getSpell(selectedId).orElse(null);
-                if (spell != null && spell.isSustained()) {
-                    int activeTicks = Math.max(0, duration - Math.max(1, (int) Math.ceil(spell.getMinChargeTicks() / Math.max(0.1f, castSpeedModifier))));
-                    if (effectiveTicks >= spell.getMinChargeTicks()) {
-                        spell.onReleaseSustained(serverPlayer, level, activeTicks);
-                    }
-                    ModNetworking.syncSustainedCast(serverPlayer, selectedId, false);
-                    ModNetworking.syncManaToPlayer(serverPlayer);
-                    ModNetworking.syncProfileToPlayer(serverPlayer);
-                }
-            }
-
-            if (level.isClientSide) {
-                // Notificar al servidor el lanzamiento solo si el hechizo NO es continuo (o si fue un toque rápido)
-                String selected = com.frieren.magic.client.ClientWizardData.getSelectedSpell();
-                Spell spell = ModSpells.getSpell(selected).orElse(null);
-                if (spell == null || !spell.isSustained() || effectiveTicks < spell.getMinChargeTicks()) {
-                    PacketDistributor.sendToServer(new CastSpellPacket(selected, effectiveTicks));
-                }
-            }
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeRemaining) {
+        if (!(entity instanceof ServerPlayer player)) return;
+        var session = player.getData(ModAttachments.MAGIC_SESSION);
+        var cast = session.staff;
+        if (cast == null || cast.item.stack() != stack) return;
+        session.staff = null;
+        boolean valid = SpellCasting.stillHolding(player, cast.item) && SpellCasting.canCast(player, cast.spell)
+                && cast.spell.getId().equals(player.getData(ModAttachments.PROFILE).getSelectedSpell());
+        if (cast.activeTicks > 0) {
+            SpellCasting.finishSustained(player, cast, valid);
+            return;
         }
+        if (!valid) return;
+        int elapsed = (int) (SpellCasting.clock(player) - cast.startedAt);
+        int charge = effectiveChargeTicks(elapsed);
+        if (charge < cast.spell.getMinChargeTicks() && !cast.spell.isSustained()) return;
+        if ("catastravia".equals(cast.spell.getId())) return;
+        SpellCasting.castOnce(player, cast.spell, this, charge, elapsed);
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
         appendStaffDescription(tooltipComponents);
-        tooltipComponents.add(Component.literal("§7Canalización: §a+" + (int)((castSpeedModifier - 1.0f) * 100) + "%"));
-        tooltipComponents.add(Component.literal("§7Eficiencia de Maná: §b+" + (int)((1.0f - manaEfficiencyModifier) * 100) + "%"));
+        tooltipComponents.add(Component.literal("§7Canalización: §a+" + Math.round((castSpeedModifier - 1.0f) * 100) + "%"));
+        tooltipComponents.add(Component.literal("§7Eficiencia de Maná: §b+" + Math.round((1.0f - manaEfficiencyModifier) * 100) + "%"));
         if (projectileVelocityModifier > 1.0f) {
-            tooltipComponents.add(Component.literal("§7Velocidad de Proyectil: §e+" + (int)((projectileVelocityModifier - 1.0f) * 100) + "%"));
+            tooltipComponents.add(Component.literal("§7Velocidad de Proyectil: §e+" + Math.round((projectileVelocityModifier - 1.0f) * 100) + "%"));
         }
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
     }

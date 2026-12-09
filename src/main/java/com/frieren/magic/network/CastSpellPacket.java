@@ -7,12 +7,11 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record CastSpellPacket(String spellId, int chargedTicks) implements CustomPacketPayload {
+public record CastSpellPacket(int slot) implements CustomPacketPayload {
     public static final Type<CastSpellPacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(FrierenMagic.MOD_ID, "cast_spell"));
 
     public static final StreamCodec<ByteBuf, CastSpellPacket> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, CastSpellPacket::spellId,
-            ByteBufCodecs.INT, CastSpellPacket::chargedTicks,
+            ByteBufCodecs.VAR_INT, CastSpellPacket::slot,
             CastSpellPacket::new
     );
 

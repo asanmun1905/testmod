@@ -66,4 +66,8 @@ public class NephtearSpell implements Spell {
         if (!(level instanceof ServerLevel serverLevel)) return;
         NephtearManager.fireQuickVolley(player, serverLevel, 6);
     }
+    @Override
+    public void onCancelSustained(ServerPlayer player, Level level, int activeTicks) {
+        NephtearManager.stopForCaster(player);
+    }
 }

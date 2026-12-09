@@ -30,6 +30,10 @@ public class ManaServerEvents {
             ManaData mana = player.getData(ModAttachments.MANA);
             var profile = player.getData(ModAttachments.PROFILE);
 
+            com.frieren.magic.mana.SpellCasting.tick(player);
+            com.frieren.magic.mana.GrimoireStudy.tick(player);
+            com.frieren.magic.mana.MagicPractice.tick(player);
+
             // Actualizar maná máximo según rango y raza
             float targetMaxMana = profile.calculateMaxMana();
             if (Math.abs(mana.getMaxMana() - targetMaxMana) > 0.1f) {
@@ -103,6 +107,19 @@ public class ManaServerEvents {
             }
             FrierenMagic.LOGGER.info("Player {} connected with Mana: {}/{} (Rank: {})",
                     player.getName().getString(), mana.getCurrentMana(), mana.getMaxMana(), profile.getRank().getTitle());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var session = player.getData(ModAttachments.MAGIC_SESSION);
+            var active = session.staff;
+            session.staff = null;
+            if (active != null && active.activeTicks > 0) {
+                active.spell.onCancelSustained(player, player.level(), active.activeTicks - 1);
+                com.frieren.magic.network.ModNetworking.syncSustainedCast(player, active.spell.getId(), false);
+            }
         }
     }
 

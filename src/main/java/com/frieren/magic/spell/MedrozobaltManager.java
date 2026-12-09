@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -79,7 +80,7 @@ public class MedrozobaltManager {
         for (LivingEntity target : targets) {
             if (target.position().distanceTo(s.pos) <= radius + 1.8) {
                 DefensiveBarrierSpell.notifyBarrierSpellHit(s.level, target, "medrozobalt", target.position().subtract(s.pos));
-                target.hurt(s.level.damageSources().magic(), 7.5f);
+                MagicPractice.hit(s.level, s.ownerId, target, s.level.damageSources().magic(), 7.5f);
                 target.invulnerableTime = 0;
 
                 Vec3 diff = target.position().subtract(s.pos);

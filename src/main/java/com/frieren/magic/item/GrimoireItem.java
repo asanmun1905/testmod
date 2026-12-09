@@ -33,7 +33,7 @@ public class GrimoireItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack itemStack = player.getItemInHand(hand);
         if (level.isClientSide) {
-            com.frieren.magic.client.ClientAccess.openGrimoireScreen(this.spellId);
+            com.frieren.magic.client.ClientAccess.openGrimoireScreen(spellId, hand == InteractionHand.OFF_HAND, studyTicksRequired);
         }
         return InteractionResultHolder.sidedSuccess(itemStack, level.isClientSide);
     }

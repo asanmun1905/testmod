@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.network.ModNetworking;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -72,7 +73,7 @@ public class DaosdorgSpell implements Spell {
         for (LivingEntity target : targets) {
             if (target.position().distanceTo(targetGround) <= radius + 3.0) {
                 target.setRemainingFireTicks(120);
-                target.hurt(serverLevel.damageSources().inFire(), dmg);
+                MagicPractice.hit(player, target, serverLevel.damageSources().inFire(), dmg);
                 Vec3 lift = target.position().subtract(targetGround);
                 Vec3 horiz = new Vec3(lift.x, 0, lift.z);
                 if (horiz.lengthSqr() > 1e-4) horiz = horiz.normalize();

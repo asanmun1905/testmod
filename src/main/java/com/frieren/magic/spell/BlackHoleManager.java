@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.network.SyncBlackHolePacket;
 import net.minecraft.core.BlockPos;
@@ -144,7 +145,7 @@ public class BlackHoleManager {
             List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, dmgArea,
                     e -> e.isAlive() && !e.getUUID().equals(ownerId) && e.position().distanceTo(center) <= dmgRadius);
             for (LivingEntity target : targets) {
-                target.hurt(level.damageSources().magic(), damage);
+                MagicPractice.hit(level, ownerId, target, level.damageSources().magic(), damage);
                 target.invulnerableTime = 0;
             }
         }
@@ -207,7 +208,7 @@ public class BlackHoleManager {
             if (dist > blastRadius) continue;
 
             float falloff = (float) Math.max(0.25, 1.0 - (dist / blastRadius));
-            victim.hurt(level.damageSources().explosion(null, null), blastDamage * falloff);
+            MagicPractice.hit(level, hole.ownerId, victim, level.damageSources().explosion(null, null), blastDamage * falloff);
 
             Vec3 away = victim.position().subtract(center);
             if (away.lengthSqr() < 0.01) away = new Vec3(0, 1, 0);

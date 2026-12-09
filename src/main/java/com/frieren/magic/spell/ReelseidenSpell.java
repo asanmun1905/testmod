@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -81,7 +82,7 @@ public class ReelseidenSpell implements Spell {
 
                 if (lateralDist <= hitRadius) {
                     DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, "reelseiden", look);
-                    target.hurt(serverLevel.damageSources().magic(), DAMAGE);
+                    MagicPractice.hit(player, target, serverLevel.damageSources().magic(), DAMAGE);
                     serverLevel.sendParticles(
                             ParticleTypes.SWEEP_ATTACK,
                             targetCenter.x, targetCenter.y, targetCenter.z,

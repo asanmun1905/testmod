@@ -25,6 +25,9 @@ public class GrimoireStudyScreen extends Screen {
     private static final int GREEN = 0xFF405C4D;
 
     private final String spellId;
+    private final boolean offHand;
+    private final int studyTicks;
+    private boolean interrupted;
     private float studyProgress;
     private boolean isChanneling;
     private int left;
@@ -33,9 +36,11 @@ public class GrimoireStudyScreen extends Screen {
     private int bookHeight;
     private ItemStack bookIcon = ItemStack.EMPTY;
 
-    public GrimoireStudyScreen(String spellId) {
+    public GrimoireStudyScreen(String spellId, boolean offHand, int studyTicks) {
         super(Component.literal("Grimorio antiguo"));
         this.spellId = spellId;
+        this.offHand = offHand;
+        this.studyTicks = studyTicks;
     }
 
     @Override
@@ -48,7 +53,7 @@ public class GrimoireStudyScreen extends Screen {
                 FrierenMagic.MOD_ID, "grimoire_" + spellId));
         bookIcon = new ItemStack(item == Items.AIR ? Items.BOOK : item);
 
-        boolean known = ClientWizardData.getUnlockedSpells().contains(spellId);
+        boolean known = studyProgress >= 100 || ClientWizardData.getUnlockedSpells().contains(spellId);
         if (known) {
             studyProgress = 100.0f;
             isChanneling = false;
@@ -62,7 +67,9 @@ public class GrimoireStudyScreen extends Screen {
                     Component.literal(isChanneling ? "Estudiando…" : "Iniciar estudio"),
                     FrierenButton.Style.STUDY, "", button -> {
                         if (!isChanneling && !ClientWizardData.getUnlockedSpells().contains(spellId)) {
+                            interrupted = false;
                             isChanneling = true;
+                            PacketDistributor.sendToServer(new StudySpellPacket(spellId, offHand, true));
                             button.setMessage(Component.literal("Estudiando…"));
                             button.active = false;
                         }
@@ -75,29 +82,23 @@ public class GrimoireStudyScreen extends Screen {
                 .setTooltip(Tooltip.create(Component.literal("Cerrar [Esc]")));
     }
 
+    public void updateStudy(String id, int percent) {
+        if (!spellId.equals(id) || !isChanneling) return;
+        studyProgress = Math.max(0, percent);
+        if (percent >= 100 || percent < 0) {
+            isChanneling = false;
+            interrupted = percent < 0;
+            if (percent >= 100 && minecraft != null && minecraft.player != null) {
+                minecraft.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.0f);
+            }
+            rebuildWidgets();
+        }
+    }
+
     @Override
-    public void tick() {
-        super.tick();
-
-        if (isChanneling) {
-            studyProgress += 1.0f;
-            if (this.minecraft != null && this.minecraft.player != null && this.minecraft.player.tickCount % 5 == 0) {
-                this.minecraft.player.playSound(SoundEvents.ENCHANTMENT_TABLE_USE, 0.55f, 1.15f + (studyProgress / 120.0f));
-            }
-
-            if (studyProgress >= 100.0f) {
-                studyProgress = 100.0f;
-                isChanneling = false;
-
-                PacketDistributor.sendToServer(new StudySpellPacket(spellId));
-
-                if (this.minecraft != null && this.minecraft.player != null) {
-                    this.minecraft.player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.0f);
-                    this.minecraft.player.displayClientMessage(
-                            Component.literal("§a§l¡Hechizo comprendido! §fHas dominado la visualización de §e" + spellId), false);
-                }
-                this.onClose();
-            }
+    public void removed() {
+        if (isChanneling && minecraft != null && minecraft.getConnection() != null) {
+            PacketDistributor.sendToServer(new StudySpellPacket(spellId, offHand, false));
         }
     }
 
@@ -156,7 +157,9 @@ public class GrimoireStudyScreen extends Screen {
         String detail = complete
                 ? "Ya puedes equiparlo desde el registro " + FrierenUi.shortcut(ModKeyBindings.OPEN_WIZARD_MENU) + "."
                 : isChanneling ? "Estás fijando la forma del hechizo en tu mente."
-                : "Visualiza el hechizo para aprenderlo.";
+                : interrupted ? "Estudio interrumpido. Sujeta el grimorio para volver a intentarlo."
+                : "Tiempo de estudio " + FrierenUi.number(studyTicks / 20.0) + " s."
+                        + " Mantén el grimorio en la mano.";
         g.drawWordWrap(font, Component.literal(detail), studyX, top + 65, contentWidth, INK);
         if (complete) {
             g.drawString(font, Component.literal("Hechizo dominado").withStyle(ChatFormatting.BOLD),

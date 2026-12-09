@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.ModConfig;
 import com.frieren.magic.network.SyncCatastraviaPacket;
@@ -285,7 +286,7 @@ public class CatastraviaManager {
 
                 if (ignoreInvuln) {
                     hitEntity.invulnerableTime = 0;
-                    hitEntity.hurt(inst.level.damageSources().magic(), needleDmg);
+                    MagicPractice.hit(caster, hitEntity, inst.level.damageSources().magic(), needleDmg);
                 } else {
                     tickDamageAccum.merge(hitEntity.getId(), needleDmg, Float::sum);
                 }
@@ -310,7 +311,7 @@ public class CatastraviaManager {
             for (var entry : tickDamageAccum.entrySet()) {
                 Entity e = inst.level.getEntity(entry.getKey());
                 if (e instanceof LivingEntity le && le.isAlive()) {
-                    le.hurt(inst.level.damageSources().magic(), entry.getValue());
+                    MagicPractice.hit(caster, le, inst.level.damageSources().magic(), entry.getValue());
                 }
             }
         }

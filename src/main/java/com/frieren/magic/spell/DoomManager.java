@@ -1,5 +1,6 @@
 package com.frieren.magic.spell;
 
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.ModConfig;
 import com.frieren.magic.network.SyncDoomPacket;
@@ -211,7 +212,7 @@ public class DoomManager {
             if (d > dmgRadius) continue;
             float scale = (float) (0.45 + 1.55 * (1.0 - d / dmgRadius));
             target.invulnerableTime = 0;
-            target.hurt(level.damageSources().magic(), baseDmg * scale);
+            MagicPractice.hit(level, inst.ownerUuid, target, level.damageSources().magic(), baseDmg * scale);
         }
 
         // Consumo masivo de bloques por barrido radial de terreno (sin perder intentos en el cielo vacío)
@@ -276,7 +277,7 @@ public class DoomManager {
             if (dist > blastRadius) continue;
             float falloff = (float) Math.max(0.25, 1.0 - (dist / blastRadius));
             victim.invulnerableTime = 0;
-            victim.hurt(level.damageSources().explosion(null, null), blastDamage * falloff);
+            MagicPractice.hit(level, inst.ownerUuid, victim, level.damageSources().explosion(null, null), blastDamage * falloff);
 
             Vec3 away = victim.position().subtract(center);
             if (away.lengthSqr() < 0.01) away = new Vec3(0, 1, 0);
