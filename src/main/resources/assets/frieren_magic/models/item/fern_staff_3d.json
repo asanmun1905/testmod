@@ -4,120 +4,338 @@
     "particle": "frieren_magic:item/staff_materials"
   },
   "elements": [
-    {"name": "Dark wood shaft", "from": [7.4, -5, 7.4], "to": [8.6, 22.3, 8.6], "faces": {"north": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "east": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "south": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "west": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "up": {"uv": [4.5, 1, 7.0, 6], "texture": "#materials"}, "down": {"uv": [4.5, 1, 7.0, 6], "texture": "#materials"}}},
-    {"name": "Butt cap", "from": [7.2, -5.1, 7.2], "to": [8.8, -3.75, 8.8], "faces": {"north": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "east": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "south": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "west": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "up": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}, "down": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}}},
-    {"name": "Pale grip wrap", "from": [7.05, 3, 7.05], "to": [8.95, 9.4, 8.95], "faces": {"north": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "east": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "south": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "west": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "up": {"uv": [0.5, 9, 3.0, 14], "texture": "#materials"}, "down": {"uv": [0.5, 9, 3.0, 14], "texture": "#materials"}}},
-    {"name": "Grip lower band", "from": [6.9, 3.0, 6.9], "to": [9.1, 3.7, 9.1], "faces": {"north": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "east": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "south": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "west": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "up": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}, "down": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}}},
-    {"name": "Grip upper band", "from": [6.9, 8.8, 6.9], "to": [9.1, 9.5, 9.1], "faces": {"north": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "east": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "south": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "west": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "up": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}, "down": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}}},
-    {"name": "Head collar", "from": [7.0, 20.8, 7.0], "to": [9.0, 22.6, 9.0], "faces": {"north": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "east": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "south": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "west": {"uv": [8.0, 0, 12.0, 8], "texture": "#materials"}, "up": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}, "down": {"uv": [8.5, 1, 11.0, 6], "texture": "#materials"}}},
-    {"name": "Fork left", "from": [6.35, 22.2, 7.45], "to": [7.25, 24.6, 8.55], "faces": {"north": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "east": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "south": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "west": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "up": {"uv": [4.5, 1, 7.0, 6], "texture": "#materials"}, "down": {"uv": [4.5, 1, 7.0, 6], "texture": "#materials"}}},
-    {"name": "Fork right", "from": [8.75, 22.2, 7.45], "to": [9.65, 24.6, 8.55], "faces": {"north": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "east": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "south": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "west": {"uv": [4.0, 0, 8.0, 8], "texture": "#materials"}, "up": {"uv": [4.5, 1, 7.0, 6], "texture": "#materials"}, "down": {"uv": [4.5, 1, 7.0, 6], "texture": "#materials"}}},
-    {"name": "Violet core", "from": [7.15, 22.4, 7.2], "to": [8.85, 24.4, 8.8], "faces": {"north": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "east": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "south": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "west": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "up": {"uv": [12.5, 9, 15.0, 14], "texture": "#materials"}, "down": {"uv": [12.5, 9, 15.0, 14], "texture": "#materials"}}},
-    {"name": "Violet tip", "from": [7.5, 24.4, 7.55], "to": [8.5, 25.4, 8.45], "faces": {"north": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "east": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "south": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "west": {"uv": [12.0, 8, 16.0, 16], "texture": "#materials"}, "up": {"uv": [12.5, 9, 15.0, 14], "texture": "#materials"}, "down": {"uv": [12.5, 9, 15.0, 14], "texture": "#materials"}}},
-    {"name": "Ribbon knot", "from": [8.45, 20.9, 7], "to": [9.9, 22.2, 8.4], "faces": {"north": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "east": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "south": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "west": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "up": {"uv": [0.5, 9, 3.0, 14], "texture": "#materials"}, "down": {"uv": [0.5, 9, 3.0, 14], "texture": "#materials"}}},
-    {"name": "Short ribbon", "from": [9.25, 18.3, 7.2], "to": [10, 21.4, 8.25], "faces": {"north": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "east": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "south": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "west": {"uv": [0.0, 8, 4.0, 16], "texture": "#materials"}, "up": {"uv": [0.5, 9, 3.0, 14], "texture": "#materials"}, "down": {"uv": [0.5, 9, 3.0, 14], "texture": "#materials"}}}
+    {
+      "name": "Dark wooden tip",
+      "from": [7.63, -7.4, 7.605],
+      "to": [8.37, -5.6, 8.395],
+      "faces": {
+        "north": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Slender shaft",
+      "from": [7.49, -5.75, 7.475],
+      "to": [8.51, 14.5, 8.525],
+      "faces": {
+        "north": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Lower violet winding",
+      "from": [7.38, -5.7, 7.365],
+      "to": [8.62, 3.95, 8.635],
+      "faces": {
+        "north": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Basal winding knot",
+      "from": [7.29, 3.7, 7.28],
+      "to": [8.71, 4.3, 8.72],
+      "faces": {
+        "north": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Silver main binding",
+      "from": [7.165, 6.1, 7.12],
+      "to": [8.835, 9.45, 8.88],
+      "faces": {
+        "north": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Binding foot lip",
+      "from": [7.095, 6.0, 7.05],
+      "to": [8.905, 6.55, 8.95],
+      "faces": {
+        "north": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Binding crown lip",
+      "from": [7.095, 8.98, 7.05],
+      "to": [8.905, 9.5, 8.95],
+      "faces": {
+        "north": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Neck ring",
+      "from": [7.27, 10.05, 7.24],
+      "to": [8.73, 10.55, 8.76],
+      "faces": {
+        "north": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Natural lower bend",
+      "from": [7.175, 13.65, 7.27],
+      "to": [8.825, 18.55, 8.73],
+      "rotation": {"angle": -22.5, "axis": "z", "origin": [8, 13.65, 8]},
+      "faces": {
+        "north": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Upper wood",
+      "from": [8.9, 17.4, 7.27],
+      "to": [10.62, 22.7, 8.73],
+      "rotation": {"angle": 22.5, "axis": "z", "origin": [9.76, 17.4, 8]},
+      "faces": {
+        "north": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Bend clasp",
+      "from": [8.48, 16.9, 7.2],
+      "to": [10.32, 18.0, 8.8],
+      "rotation": {"angle": -22.5, "axis": "z", "origin": [9.4, 16.9, 8]},
+      "faces": {
+        "north": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Upper violet binding",
+      "from": [7.12, 21.24, 7.21],
+      "to": [9.0, 24.0, 8.79],
+      "rotation": {"angle": -22.5, "axis": "z", "origin": [8.06, 21.24, 8]},
+      "faces": {
+        "north": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Violet band clasp",
+      "from": [7.585, 22.25, 7.155],
+      "to": [9.595, 22.83, 8.845],
+      "rotation": {"angle": -22.5, "axis": "z", "origin": [8.59, 22.25, 8]},
+      "faces": {
+        "north": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [0.0, 4.0, 4.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [0.25, 4.5, 3.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Carved wooden cap",
+      "from": [8.015, 23.28, 7.18],
+      "to": [9.985, 26.1, 8.82],
+      "rotation": {"angle": -22.5, "axis": "z", "origin": [9.0, 23.28, 8]},
+      "faces": {
+        "north": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Cap tip cut",
+      "from": [9.365, 25.51, 7.455],
+      "to": [10.535, 26.7, 8.545],
+      "rotation": {"angle": -22.5, "axis": "z", "origin": [9.95, 25.51, 8]},
+      "faces": {
+        "north": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 0.0, 8.0, 4.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 0.5, 7.75, 3.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Violet charm cord",
+      "from": [8.74, 15.15, 7.77],
+      "to": [9.16, 17.3, 8.23],
+      "rotation": {"angle": 22.5, "axis": "z", "origin": [9.4, 17.2, 8]},
+      "faces": {
+        "north": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "east": {"uv": [4.0, 4.0, 8.0, 8.0], "texture": "#materials"},
+        "up": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [4.25, 4.5, 7.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Charm bead",
+      "from": [9.215, 14.55, 7.665],
+      "to": [9.865, 15.4, 8.335],
+      "rotation": {"angle": 22.5, "axis": "z", "origin": [9.54, 15.1, 8]},
+      "faces": {
+        "north": {"uv": [8.0, 4.0, 12.0, 8.0], "texture": "#materials"},
+        "south": {"uv": [8.0, 4.0, 12.0, 8.0], "texture": "#materials"},
+        "west": {"uv": [8.0, 8.0, 12.0, 12.0], "texture": "#materials"},
+        "east": {"uv": [8.0, 8.0, 12.0, 12.0], "texture": "#materials"},
+        "up": {"uv": [8.25, 4.5, 11.75, 7.5], "texture": "#materials"},
+        "down": {"uv": [8.25, 4.5, 11.75, 7.5], "texture": "#materials"}
+      }
+    }
   ],
   "display": {
     "firstperson_righthand": {
       "rotation": [
         0,
-        -65,
-        24
+        -38,
+        18
       ],
       "translation": [
-        1.1,
-        0.9,
-        0.7
+        0.75,
+        1.05,
+        0.5
       ],
       "scale": [
-        0.65,
-        0.65,
-        0.65
+        0.68,
+        0.68,
+        0.68
       ]
     },
     "firstperson_lefthand": {
       "rotation": [
         0,
-        65,
-        -24
+        38,
+        -18
       ],
       "translation": [
-        1.1,
-        0.9,
-        0.7
+        0.75,
+        1.05,
+        0.5
       ],
       "scale": [
-        0.65,
-        0.65,
-        0.65
+        0.68,
+        0.68,
+        0.68
       ]
     },
     "thirdperson_righthand": {
       "rotation": [
         0,
-        80,
-        45
+        28,
+        21
       ],
       "translation": [
         0,
-        2.6,
-        1
+        2.25,
+        0.25
       ],
       "scale": [
-        0.77,
-        0.77,
-        0.77
+        0.82,
+        0.82,
+        0.82
       ]
     },
     "thirdperson_lefthand": {
       "rotation": [
         0,
-        -80,
-        -45
+        -28,
+        -21
       ],
       "translation": [
         0,
-        2.6,
-        1
+        2.25,
+        0.25
       ],
       "scale": [
-        0.77,
-        0.77,
-        0.77
+        0.82,
+        0.82,
+        0.82
       ]
     },
     "ground": {
       "rotation": [
-        0,
-        0,
-        12
+        15,
+        10,
+        26
       ],
       "translation": [
         0,
-        2.5,
+        2,
         0
       ],
       "scale": [
-        0.52,
-        0.52,
-        0.52
+        0.46,
+        0.46,
+        0.46
       ]
     },
     "fixed": {
       "rotation": [
         0,
         0,
-        -42
+        -37
       ],
       "translation": [
         0,
-        -0.5,
+        -1.7,
         0
       ],
       "scale": [
-        0.61,
-        0.61,
-        0.61
+        0.55,
+        0.55,
+        0.55
       ]
     }
   }
