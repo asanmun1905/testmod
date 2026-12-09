@@ -1,71 +1,83 @@
 package com.frieren.magic.client.gui;
 
+import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.client.ClientWizardData;
+import com.frieren.magic.client.ModKeyBindings;
 import com.frieren.magic.network.StudySpellPacket;
 import com.frieren.magic.registry.ModSpells;
 import com.frieren.magic.spell.Spell;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * Ornate Frieren-themed Grimoire Study screen.
- * Displays spell metadata, visualization lore, animated arcane sigil, and study progress.
- */
 public class GrimoireStudyScreen extends Screen {
+    private static final int PAPER = 0xFFF2E5C8;
+    private static final int INK = 0xFF3D3126;
+    private static final int RULE = 0xFFC0A67D;
+    private static final int GREEN = 0xFF405C4D;
+
     private final String spellId;
-    private float studyProgress = 0.0f;
-    private boolean isChanneling = false;
-    private int animTicks = 0;
-    private Button channelButton;
+    private float studyProgress;
+    private boolean isChanneling;
+    private int left;
+    private int top;
+    private int pageWidth;
+    private int bookHeight;
+    private ItemStack bookIcon = ItemStack.EMPTY;
 
     public GrimoireStudyScreen(String spellId) {
-        super(Component.literal("Grimorio Antiguo: " + spellId));
+        super(Component.literal("Grimorio antiguo"));
         this.spellId = spellId;
     }
 
     @Override
     protected void init() {
-        int centerX = this.width / 2;
-        int centerY = this.height / 2;
-        int bookW = 324;
-        int bookH = 204;
-        int top = centerY - bookH / 2;
-        int rightPageX = centerX + 14;
-        int rightPageW = (bookW / 2) - 28;
+        pageWidth = Math.min(174, (width - 20) / 2);
+        bookHeight = Math.min(204, height - 20);
+        left = width / 2 - pageWidth;
+        top = (height - bookHeight) / 2;
+        var item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(
+                FrierenMagic.MOD_ID, "grimoire_" + spellId));
+        bookIcon = new ItemStack(item == Items.AIR ? Items.BOOK : item);
 
-        boolean alreadyKnown = ClientWizardData.getUnlockedSpells().contains(spellId);
-
-        this.channelButton = this.addRenderableWidget(Button.builder(
-                Component.literal(alreadyKnown ? "§a✓ Hechizo Ya Dominado" : "§6✦ Canalizar Visualización"),
-                btn -> {
-                    if (!alreadyKnown && !this.isChanneling) {
-                        this.isChanneling = true;
-                        btn.setMessage(Component.literal("§d✦ Canalizando..."));
-                        btn.active = false;
-                    }
-                }
-        ).bounds(rightPageX, top + 142, rightPageW, 20).build());
-
-        if (alreadyKnown) {
-            this.channelButton.active = false;
-            this.studyProgress = 100.0f;
+        boolean known = ClientWizardData.getUnlockedSpells().contains(spellId);
+        if (known) {
+            studyProgress = 100.0f;
+            isChanneling = false;
         }
+        int right = left + pageWidth + 12;
+        int contentWidth = pageWidth - 24;
+        int bottom = top + bookHeight;
 
-        this.addRenderableWidget(Button.builder(
-                Component.literal("Cerrar"),
-                btn -> this.onClose()
-        ).bounds(rightPageX + rightPageW / 2 - 36, top + 168, 72, 18).build());
+        if (!known) {
+            var study = new FrierenButton(right, bottom - 49, contentWidth, 18,
+                    Component.literal(isChanneling ? "Estudiando…" : "Iniciar estudio"),
+                    FrierenButton.Style.STUDY, "", button -> {
+                        if (!isChanneling && !ClientWizardData.getUnlockedSpells().contains(spellId)) {
+                            isChanneling = true;
+                            button.setMessage(Component.literal("Estudiando…"));
+                            button.active = false;
+                        }
+                    });
+            study.active = !isChanneling;
+            addRenderableWidget(study);
+        }
+        addRenderableWidget(new FrierenButton(right, bottom - 27, contentWidth, 16,
+                Component.literal("Cerrar"), FrierenButton.Style.PAPER, "", button -> onClose()))
+                .setTooltip(Tooltip.create(Component.literal("Cerrar [Esc]")));
     }
 
     @Override
     public void tick() {
         super.tick();
-        animTicks++;
 
         if (isChanneling) {
             studyProgress += 1.0f;
@@ -91,141 +103,72 @@ public class GrimoireStudyScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // Sin desenfoque de fondo 1.21 para mantener el pergamino y texto nítidos
-        g.fill(0, 0, this.width, this.height, 0xB0060810);
+        g.fill(0, 0, width, height, 0x790D141A);
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(g, mouseX, mouseY, partialTick);
+        renderBackground(g, mouseX, mouseY, partialTick);
 
-        int centerX = this.width / 2;
-        int centerY = this.height / 2;
-        int bookW = 324;
-        int bookH = 204;
-        int left = centerX - bookW / 2;
-        int top = centerY - bookH / 2;
+        int spine = left + pageWidth;
+        int right = spine + pageWidth;
+        int bottom = top + bookHeight;
+        FrierenUi.panel(g, left - 4, top - 4, 2 * pageWidth + 8, bookHeight + 8, 0xFF5C4334, 0xFF2C211B);
+        g.fill(left, top, right, bottom + 2, RULE);
+        g.fill(left, top, right, bottom, PAPER);
+        g.fill(spine - 3, top, spine + 3, bottom, 0xFFE0CDAB);
+        g.fill(spine, top, spine + 1, bottom, RULE);
 
-        // Outer leather cover + gilded brass trim
-        g.fill(left - 8, top - 8, left + bookW + 8, top + bookH + 8, 0xFF1F1209);
-        g.fill(left - 6, top - 6, left + bookW + 6, top + bookH + 6, 0xFF5C3A1E);
-        g.fill(left - 4, top - 4, left + bookW + 4, top + bookH + 4, 0xFFC89D4A); // gold trim
-        g.fill(left - 2, top - 2, left + bookW + 2, top + bookH + 2, 0xFF3E2613);
+        int x = left + 12;
+        int contentWidth = pageWidth - 24;
+        int studyX = spine + 12;
+        heading(g, "Grimorio antiguo", x, contentWidth);
+        heading(g, "Estudio", studyX, contentWidth);
 
-        // Aged parchment pages + inner page edge
-        g.fill(left, top, left + bookW, top + bookH, 0xFFF2E2C4);
-        g.fill(left + 4, top + 4, left + bookW - 4, top + bookH - 4, 0xFFF7EBD2);
-        g.fill(left + 4, top + 4, left + bookW - 4, top + 5, 0xFFD4BC8E);
-        g.fill(left + 4, top + bookH - 5, left + bookW - 4, top + bookH - 4, 0xFFD4BC8E);
-
-        // Center spine shadow
-        g.fill(centerX - 4, top, centerX + 4, top + bookH, 0x336B4E2B);
-        g.fill(centerX - 1, top + 2, centerX + 1, top + bookH - 2, 0xFF9C7A4C);
-
-        // Gold corner clasps
-        drawCornerClasp(g, left - 4, top - 4);
-        drawCornerClasp(g, left + bookW - 4, top - 4);
-        drawCornerClasp(g, left - 4, top + bookH - 4);
-        drawCornerClasp(g, left + bookW - 4, top + bookH - 4);
-
-        // ================= LEFT PAGE =================
-        int lpX = left + 14;
-        int lpW = (bookW / 2) - 24;
-
-        g.drawString(this.font, "§4§lGRIMORIO ANTIGUO", lpX, top + 12, 0xFFFFFF, false);
-        g.fill(lpX, top + 23, lpX + lpW, top + 24, 0xFFB89763);
+        Component name = FrierenUi.spellName(spellId).copy().withStyle(ChatFormatting.BOLD);
+        g.renderItem(bookIcon, x, top + 31);
+        g.drawWordWrap(font, name, x + 23, top + 32, contentWidth - 23, INK);
 
         Spell spell = ModSpells.getSpell(spellId).orElse(null);
-        String spellName = spell != null ? spell.getDisplayName().getString() : spellId.toUpperCase();
-        var nameLines = this.font.split(Component.literal("§1§l" + spellName), lpW);
-        int ny = top + 30;
-        for (var line : nameLines) {
-            g.drawString(this.font, line, lpX, ny, 0xFFFFFF, false);
-            ny += 10;
-        }
-
-        // Spell stats card
-        int statsY = Math.max(top + 54, ny + 4);
-        g.fill(lpX, statsY, lpX + lpW, statsY + 34, 0xFFE6D1AB);
-        g.fill(lpX, statsY, lpX + lpW, statsY + 1, 0xFFB89763);
-        g.fill(lpX, statsY + 33, lpX + lpW, statsY + 34, 0xFFB89763);
-
+        int statsY = top + 57;
         if (spell != null) {
-            g.drawString(this.font, "§8Coste Maná: §3" + (int) spell.getManaCost() + " MP", lpX + 6, statsY + 6, 0xFFFFFF, false);
-            String chargeInfo = spell.getMaxChargeTicks() > 0
-                    ? (spell.getMinChargeTicks() + "-" + spell.getMaxChargeTicks() + " ticks")
-                    : "Instantáneo";
-            g.drawString(this.font, "§8Canalización: §5" + chargeInfo, lpX + 6, statsY + 19, 0xFFFFFF, false);
+            FrierenUi.panel(g, x, statsY, contentWidth, 32, 0xFFE9D8B5, RULE);
+            FrierenUi.text(g, font, "Coste  " + (int) spell.getManaCost() + " MP",
+                    x + 5, statsY + 6, INK, contentWidth - 10);
+            String charge = spell.getMaxChargeTicks() > 0
+                    ? spell.getMinChargeTicks() + "–" + spell.getMaxChargeTicks() + " ticks" : "Instantánea";
+            FrierenUi.text(g, font, "Canalización  " + charge, x + 5, statsY + 18, INK, contentWidth - 10);
         }
 
-        // Lore quote
-        int quoteY = statsY + 42;
-        var quoteLines = this.font.split(
-                Component.literal("§8§o\"La magia es el mundo de la visualización. Si puedes imaginarlo con claridad, puedes darle forma.\""),
-                lpW
-        );
-        for (var line : quoteLines) {
-            g.drawString(this.font, line, lpX, quoteY, 0xFFFFFF, false);
-            quoteY += 10;
-        }
+        Component quote = Component.literal("«La magia es el mundo de la visualización. Si puedes imaginarlo con claridad, puedes darle forma.»")
+                .withStyle(ChatFormatting.ITALIC);
+        int quoteY = spell == null ? statsY : statsY + 43;
+        g.enableScissor(x, quoteY, x + contentWidth, Math.max(quoteY, bottom - 8));
+        g.drawWordWrap(font, quote, x, quoteY, contentWidth, 0xFF66533C);
+        g.disableScissor();
 
-        // Animated arcane sigil dots on bottom left
-        int sigilCx = lpX + lpW / 2;
-        int sigilCy = top + bookH - 28;
-        float t = (animTicks + partialTick) * 0.06f;
-        for (int i = 0; i < 8; i++) {
-            float ang = t + (float) (i * Math.PI / 4.0);
-            int px = sigilCx + (int) (Mth.cos(ang) * 14);
-            int py = sigilCy + (int) (Mth.sin(ang) * 14);
-            int col = (i % 2 == 0) ? 0xFF7C3AED : 0xFF0284C7;
-            g.fill(px - 1, py - 1, px + 2, py + 2, col);
-        }
-        g.drawCenteredString(this.font, "§5✦", sigilCx, sigilCy - 4, 0xFFFFFF);
-
-        // ================= RIGHT PAGE =================
-        int rpX = centerX + 14;
-        int rpW = (bookW / 2) - 28;
-
-        g.drawString(this.font, "§2§lDESCIFRADO ARCANO", rpX, top + 12, 0xFFFFFF, false);
-        g.fill(rpX, top + 23, rpX + rpW, top + 24, 0xFFB89763);
-
-        g.drawString(this.font, "§8Comprensión Mental:", rpX, top + 34, 0xFFFFFF, false);
-        g.drawString(this.font, "§1§l" + (int) studyProgress + "%", rpX + rpW - 28, top + 34, 0xFFFFFF, false);
-
-        // Ornate progress bar
-        int barY = top + 48;
-        int barH = 12;
-        g.fill(rpX - 1, barY - 1, rpX + rpW + 1, barY + barH + 1, 0xFF5C4223);
-        g.fill(rpX, barY, rpX + rpW, barY + barH, 0xFFD9C39A);
-        int fillW = (int) (rpW * (studyProgress / 100.0f));
-        if (fillW > 0) {
-            int barCol = studyProgress >= 100.0f ? 0xFF10B981 : (isChanneling ? 0xFF0EA5E9 : 0xFF6366F1);
-            g.fill(rpX, barY, rpX + fillW, barY + barH, barCol);
-            g.fill(rpX, barY, rpX + fillW, barY + 3, 0x55FFFFFF);
-        }
-
-        // Status text
-        String statusMsg;
-        if (studyProgress >= 100.0f) {
-            statusMsg = "§2Visualización completada. Ya puedes equipar este hechizo en [M].";
-        } else if (isChanneling) {
-            statusMsg = "§5Canalizando maná y grabando el concepto en tu mente...";
-        } else {
-            statusMsg = "§8Pulsa el botón inferior para iniciar el estudio del grimorio.";
-        }
-        var statusLines = this.font.split(Component.literal(statusMsg), rpW);
-        int sy = top + 72;
-        for (var line : statusLines) {
-            g.drawString(this.font, line, rpX, sy, 0xFFFFFF, false);
-            sy += 10;
+        boolean complete = studyProgress >= 100.0f;
+        g.drawString(font, "Comprensión", studyX, top + 36, INK, false);
+        String percent = (int) studyProgress + "%";
+        g.drawString(font, percent, studyX + contentWidth - font.width(percent), top + 36, GREEN, false);
+        FrierenUi.bar(g, studyX, top + 49, contentWidth, 5, studyProgress / 100.0f,
+                0xFFD8C39C, complete ? GREEN : 0xFF548084);
+        String detail = complete
+                ? "Ya puedes equiparlo desde el registro " + FrierenUi.shortcut(ModKeyBindings.OPEN_WIZARD_MENU) + "."
+                : isChanneling ? "Estás fijando la forma del hechizo en tu mente."
+                : "Visualiza el hechizo para aprenderlo.";
+        g.drawWordWrap(font, Component.literal(detail), studyX, top + 65, contentWidth, INK);
+        if (complete) {
+            g.drawString(font, Component.literal("Hechizo dominado").withStyle(ChatFormatting.BOLD),
+                    studyX, bottom - 44, GREEN, false);
         }
 
         super.render(g, mouseX, mouseY, partialTick);
     }
 
-    private void drawCornerClasp(GuiGraphics g, int x, int y) {
-        g.fill(x, y, x + 8, y + 8, 0xFFEAB308);
-        g.fill(x + 2, y + 2, x + 6, y + 6, 0xFF92400E);
+    private void heading(GuiGraphics g, String title, int x, int w) {
+        g.drawString(font, title, x, top + 11, 0xFF704B32, false);
+        g.fill(x, top + 24, x + w, top + 25, RULE);
     }
 
     @Override

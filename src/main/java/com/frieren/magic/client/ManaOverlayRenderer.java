@@ -1,8 +1,10 @@
 package com.frieren.magic.client;
 
+import com.frieren.magic.client.gui.FrierenUi;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.util.List;
 
@@ -10,65 +12,62 @@ public class ManaOverlayRenderer {
 
     public static void renderManaOverlay(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui) {
+        if (mc.player == null || mc.options.hideGui || mc.screen instanceof ChatScreen) {
             return;
         }
 
         int screenWidth = mc.getWindow().getGuiScaledWidth();
         int screenHeight = mc.getWindow().getGuiScaledHeight();
-
         float currentMana = ClientManaData.getCurrentMana();
         float maxMana = ClientManaData.getMaxMana();
-        boolean isSuppressing = ClientManaData.isSuppressing();
-
-        float manaRatio = Math.max(0.0f, Math.min(1.0f, currentMana / maxMana));
-
-        int x = 14;
-        int y = screenHeight - 34;
-        int barWidth = 120;
-        int barHeight = 8;
-
-        // Marco exterior ornamentado y fondo oscuro zafiro
-        guiGraphics.fill(x - 2, y - 2, x + barWidth + 2, y + barHeight + 2, 0xFF0F172A); // Borde oscuro
-        guiGraphics.fill(x - 1, y - 1, x + barWidth + 1, y + barHeight + 1, isSuppressing ? 0xFF64748B : 0xFF38BDF8); // Borde neón
-        guiGraphics.fill(x, y, x + barWidth, y + barHeight, 0xEE0A0F1D);                 // Fondo
-
-        int filledWidth = (int) (barWidth * manaRatio);
-        if (filledWidth > 0) {
-            // Gradiente y brillo interior de maná
-            int manaColor = isSuppressing ? 0xFF818CF8 : 0xFF38BDF8;
-            int highlightColor = isSuppressing ? 0xFFA5B4FC : 0xFFBAE6FD;
-
-            guiGraphics.fill(x, y, x + filledWidth, y + (barHeight / 2), highlightColor);
-            guiGraphics.fill(x, y + (barHeight / 2), x + filledWidth, y + barHeight, manaColor);
-        }
-
-        // Icono de cristal y texto numérico
-        String manaText = String.format("§b◆ §f%.0f§7/§b%.0f MP", currentMana, maxMana);
-        if (isSuppressing) {
-            manaText += " §8[Oculto (B)]";
-        }
-        if (ClientFlightHandler.isFlying(mc.player.getUUID())) {
-            manaText += " §b[Vuelo]";
-        }
-        guiGraphics.drawString(mc.font, manaText, x, y - 11, 0xFFFFFF, true);
-
-        // Hechizo activo equipado y ranura
-        String currentSpell = ClientWizardData.getSelectedSpell();
-        List<String> equipped = ClientWizardData.getEquippedSpells();
-        int currentSlot = equipped.indexOf(currentSpell) + 1;
-        int totalSlots = ClientWizardData.getMaxSlots();
-        String slotInfo = currentSlot > 0 ? "§8[" + currentSlot + "/" + totalSlots + "]" : "";
-
-        String spellLabel = "§7Hechizo: §6▶ §e" + capitalize(currentSpell) + " " + slotInfo;
-        guiGraphics.drawString(mc.font, spellLabel, x, y + barHeight + 3, 0xFFFFFF, true);
-
-        // Indicador de teclas
+        boolean concealed = ClientManaData.isSuppressing();
+        boolean flying = ClientFlightHandler.isFlying(mc.player.getUUID());
         boolean hasFlight = ClientWizardData.getUnlockedSpells().contains("flight");
-        String barrierHint = hasFlight
-                ? "§8[R] Ciclar  [G] Barrera  [V] Vuelo  [M] Menú"
-                : "§8[R] Ciclar  [G] Barrera  [M] Menú";
-        guiGraphics.drawString(mc.font, barrierHint, x, y + barHeight + 14, 0x888888, false);
+
+        List<String> equipped = ClientWizardData.getEquippedSpells();
+        String spellId = ClientWizardData.getSelectedSpell();
+        String spellName = FrierenUi.spellName(spellId).getString();
+        int currentSlot = equipped.indexOf(spellId) + 1;
+        String slot = currentSlot > 0 ? currentSlot + "/" + ClientWizardData.getMaxSlots() : "";
+
+        int x = 8;
+        int panelWidth = Math.min(184, screenWidth - 16);
+        int contentWidth = panelWidth - 12;
+        String castingHints = FrierenUi.shortcut(ModKeyBindings.CYCLE_SPELL) + " Ciclar  "
+                + FrierenUi.shortcut(ModKeyBindings.CAST_DEFENSIVE_BARRIER) + " Barrera";
+        String menuHints = FrierenUi.shortcut(ModKeyBindings.OPEN_WIZARD_MENU) + " Menú";
+        if (hasFlight) menuHints = FrierenUi.shortcut(ModKeyBindings.TOGGLE_FLIGHT) + " Vuelo  " + menuHints;
+        String hints = castingHints + "  " + menuHints;
+        boolean wrapHints = mc.font.width(hints) > contentWidth;
+        int panelHeight = wrapHints ? 57 : 46;
+        // Leave the central hotbar and its status rows clear on narrow GUI scales.
+        int bottomMargin = x + panelWidth + 4 > screenWidth / 2 - 91 ? 52 : 8;
+        int y = screenHeight - bottomMargin - panelHeight;
+        FrierenUi.panel(guiGraphics, x, y, panelWidth, panelHeight, 0xDF172028, FrierenUi.EDGE);
+
+        int left = x + 6;
+        int manaColor = concealed ? 0xFFADA7D9 : FrierenUi.MANA;
+        String mana = Math.round(currentMana) + "/" + Math.round(maxMana) + " MP";
+        drawRight(guiGraphics, mc, mana, left + contentWidth, y + 5, manaColor);
+        String state = concealed ? "Maná oculto " + FrierenUi.shortcut(ModKeyBindings.TOGGLE_CONCEALMENT) : "Maná";
+        if (flying) state += " · Vuelo";
+        FrierenUi.text(guiGraphics, mc.font, state, left, y + 5, FrierenUi.MUTED,
+                contentWidth - mc.font.width(mana) - 6);
+        FrierenUi.bar(guiGraphics, left, y + 16, contentWidth, 4,
+                maxMana > 0.0f ? currentMana / maxMana : 0.0f, 0xFF303C46, manaColor);
+
+        drawRight(guiGraphics, mc, slot, left + contentWidth, y + 24, FrierenUi.MUTED);
+        FrierenUi.text(guiGraphics, mc.font, spellName, left, y + 24, FrierenUi.GOLD,
+                contentWidth - mc.font.width(slot) - 6);
+        FrierenUi.text(guiGraphics, mc.font, wrapHints ? castingHints : hints,
+                left, y + 35, FrierenUi.MUTED, contentWidth);
+        if (wrapHints) {
+            FrierenUi.text(guiGraphics, mc.font, menuHints, left, y + 46, FrierenUi.MUTED, contentWidth);
+        }
+    }
+
+    private static void drawRight(GuiGraphics g, Minecraft mc, String text, int right, int y, int color) {
+        g.drawString(mc.font, text, right - mc.font.width(text), y, color, false);
     }
 
     private static void renderVollzanbelRedVignette(GuiGraphics guiGraphics, int w, int h, float opacity) {
@@ -170,8 +169,4 @@ public class ManaOverlayRenderer {
         }
     }
 
-    private static String capitalize(String str) {
-        if (str == null || str.isEmpty()) return "Zoltraak";
-        return str.substring(0, 1).toUpperCase() + str.substring(1).replace("_", " ");
-    }
 }
