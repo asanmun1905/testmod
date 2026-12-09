@@ -22,12 +22,12 @@
       "from": [7.065, -7.35, 7.065],
       "to": [8.935, -6.5, 8.935],
       "faces": {
-        "north": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "south": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "west": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "east": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "up": {"uv": [12.25, 0.5, 15.75, 3.5], "texture": "#materials"},
-        "down": {"uv": [12.25, 0.5, 15.75, 3.5], "texture": "#materials"}
+        "north": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "south": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "west": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "east": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "up": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"},
+        "down": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"}
       }
     },
     {
@@ -61,12 +61,12 @@
       "from": [7.04, 15.6, 7.04],
       "to": [8.96, 18.7, 8.96],
       "faces": {
-        "north": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "south": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "west": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "east": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "up": {"uv": [12.25, 0.5, 15.75, 3.5], "texture": "#materials"},
-        "down": {"uv": [12.25, 0.5, 15.75, 3.5], "texture": "#materials"}
+        "north": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "south": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "west": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "east": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "up": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"},
+        "down": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"}
       }
     },
     {
@@ -248,12 +248,12 @@
       "from": [6.51, 20.04, 7.32],
       "to": [9.49, 20.82, 8.68],
       "faces": {
-        "north": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "south": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "west": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "east": {"uv": [12.0, 0.0, 16.0, 4.0], "texture": "#materials"},
-        "up": {"uv": [12.25, 0.5, 15.75, 3.5], "texture": "#materials"},
-        "down": {"uv": [12.25, 0.5, 15.75, 3.5], "texture": "#materials"}
+        "north": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "south": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "west": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "east": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "up": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"},
+        "down": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"}
       }
     },
     {
@@ -348,6 +348,84 @@
         "east": {"uv": [8.0, 8.0, 12.0, 12.0], "texture": "#materials"},
         "up": {"uv": [8.25, 4.5, 11.75, 7.5], "texture": "#materials"},
         "down": {"uv": [8.25, 4.5, 11.75, 7.5], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Middle throat bead",
+      "from": [6.95, 16.75, 6.95],
+      "to": [9.05, 17.04, 9.05],
+      "faces": {
+        "north": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "south": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "west": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "east": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "up": {"uv": [12.25, 0.25, 15.75, 3.75], "texture": "#materials"},
+        "down": {"uv": [12.25, 0.25, 15.75, 3.75], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Foot finishing bead",
+      "from": [7.135, -5.27, 7.135],
+      "to": [8.865, -5.0, 8.865],
+      "faces": {
+        "north": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "south": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "west": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "east": {"uv": [12.125, 0.125, 15.875, 3.875], "texture": "#materials"},
+        "up": {"uv": [12.25, 0.25, 15.75, 3.75], "texture": "#materials"},
+        "down": {"uv": [12.25, 0.25, 15.75, 3.75], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Central ruby lens front",
+      "from": [7.02, 21.54, 6.36],
+      "to": [8.98, 23.78, 6.73],
+      "faces": {
+        "north": {"uv": [8.125, 12.125, 11.875, 15.875], "texture": "#materials"},
+        "south": {"uv": [8.125, 12.125, 11.875, 15.875], "texture": "#materials"},
+        "west": {"uv": [8.125, 8.125, 11.875, 11.875], "texture": "#materials"},
+        "east": {"uv": [8.125, 8.125, 11.875, 11.875], "texture": "#materials"},
+        "up": {"uv": [8.25, 12.25, 11.75, 15.75], "texture": "#materials"},
+        "down": {"uv": [8.25, 12.25, 11.75, 15.75], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Central ruby lens back",
+      "from": [7.02, 21.54, 9.27],
+      "to": [8.98, 23.78, 9.64],
+      "faces": {
+        "north": {"uv": [8.125, 12.125, 11.875, 15.875], "texture": "#materials"},
+        "south": {"uv": [8.125, 12.125, 11.875, 15.875], "texture": "#materials"},
+        "west": {"uv": [8.125, 8.125, 11.875, 11.875], "texture": "#materials"},
+        "east": {"uv": [8.125, 8.125, 11.875, 11.875], "texture": "#materials"},
+        "up": {"uv": [8.25, 12.25, 11.75, 15.75], "texture": "#materials"},
+        "down": {"uv": [8.25, 12.25, 11.75, 15.75], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Front crescent engraving",
+      "from": [4.07, 21.08, 7.15],
+      "to": [4.42, 24.18, 7.36],
+      "faces": {
+        "north": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "south": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "west": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "east": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "up": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"},
+        "down": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"}
+      }
+    },
+    {
+      "name": "Rear crescent engraving",
+      "from": [4.07, 21.08, 8.64],
+      "to": [4.42, 24.18, 8.85],
+      "faces": {
+        "north": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "south": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "west": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "east": {"uv": [0.125, 12.125, 3.875, 15.875], "texture": "#materials"},
+        "up": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"},
+        "down": {"uv": [0.25, 12.25, 3.75, 15.75], "texture": "#materials"}
       }
     }
   ],
