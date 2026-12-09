@@ -60,9 +60,7 @@ public final class GrimoireStudy {
 
         session.study = null;
         var profile = player.getData(ModAttachments.PROFILE);
-        if (!profile.hasUnlockedSpell(study.spellId())) {
-            profile.unlockSpell(study.spellId());
-            profile.addSpellXp(study.spellId(), 50);
+        if (profile.completeGrimoireStudy(study.spellId())) {
             ModNetworking.syncProfileToPlayer(player);
         }
         sync(player, study.spellId(), 100);

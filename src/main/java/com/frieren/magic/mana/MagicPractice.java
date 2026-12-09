@@ -76,7 +76,7 @@ public final class MagicPractice {
         }
         practice.dirty = false;
         player.displayClientMessage(practice.lastSpell.copy().append(Component.literal(String.format(Locale.ROOT,
-                "  |  %.1f daño  ·  %.1f MP  ·  %.2f s última carga",
+                "  |  %.1f daño total  ·  %.1f MP totales  ·  %.2f s última canalización",
                 practice.damage, practice.mana, practice.chargeTicks / 20.0))), true);
         return 1;
     }

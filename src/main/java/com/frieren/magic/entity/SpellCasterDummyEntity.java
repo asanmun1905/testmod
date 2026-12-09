@@ -133,6 +133,8 @@ public class SpellCasterDummyEntity extends PathfinderMob {
 
     @Override
     public void tick() {
+        boolean practice = MagicPractice.isTarget(this);
+        if (practice) this.setDeltaMovement(Vec3.ZERO);
         super.tick();
         this.setXRot(0.0f);
         this.xRotO = 0.0f;
@@ -143,7 +145,6 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         this.setDeltaMovement(0.0, this.getDeltaMovement().y, 0.0);
 
         if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
-            boolean practice = MagicPractice.isTarget(this);
             this.entityData.set(DATA_PRACTICE_TARGET, practice);
             if (practice) {
                 this.setHealth(this.getMaxHealth());

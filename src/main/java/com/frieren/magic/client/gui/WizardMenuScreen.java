@@ -178,7 +178,13 @@ public class WizardMenuScreen extends Screen {
             charge = "Carga " + FrierenUi.number(minimum / 20.0) + "–" + FrierenUi.number(maximum / 20.0) + " s";
         }
         if ("catastravia".equals(id)) charge += "  ·  Gran Mago";
-        String staffInfo = staff == null ? "Sujeta un bastón para lanzar." : "Con el bastón que llevas equipado.";
+        String staffInfo = "Sujeta un bastón para lanzar.";
+        if (staff != null && minecraft != null && minecraft.player != null) {
+            var player = minecraft.player;
+            var held = player.getMainHandItem().getItem() instanceof StaffItem
+                    ? player.getMainHandItem() : player.getOffhandItem();
+            staffInfo = held.getHoverName().getString();
+        }
         return Tooltip.create(title.copy().append("\n" + effect + "\n" + cost + "\n" + charge
                 + "\n" + staffInfo + "\n" + action));
     }

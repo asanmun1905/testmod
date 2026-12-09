@@ -2,6 +2,7 @@ package com.frieren.magic.registry;
 
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.mana.ManaData;
+import com.frieren.magic.mana.PlayerMagicSession;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -12,9 +13,9 @@ public class ModAttachments {
     public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, FrierenMagic.MOD_ID);
 
-    public static final Supplier<AttachmentType<com.frieren.magic.mana.PlayerMagicSession>> MAGIC_SESSION =
+    public static final Supplier<AttachmentType<PlayerMagicSession>> MAGIC_SESSION =
             ATTACHMENT_TYPES.register("magic_session", () -> AttachmentType.builder(
-                    com.frieren.magic.mana.PlayerMagicSession::new).build());
+                    PlayerMagicSession::new).build());
 
     public static final Supplier<AttachmentType<ManaData>> MANA = ATTACHMENT_TYPES.register(
             "mana",

@@ -2,6 +2,9 @@ package com.frieren.magic.event;
 
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.mana.ManaData;
+import com.frieren.magic.mana.SpellCasting;
+import com.frieren.magic.mana.GrimoireStudy;
+import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.mana.WizardProfileData;
 import com.frieren.magic.network.OpenRaceSelectionPacket;
 import com.frieren.magic.registry.ModAttachments;
@@ -30,9 +33,9 @@ public class ManaServerEvents {
             ManaData mana = player.getData(ModAttachments.MANA);
             var profile = player.getData(ModAttachments.PROFILE);
 
-            com.frieren.magic.mana.SpellCasting.tick(player);
-            com.frieren.magic.mana.GrimoireStudy.tick(player);
-            com.frieren.magic.mana.MagicPractice.tick(player);
+            SpellCasting.tick(player);
+            GrimoireStudy.tick(player);
+            MagicPractice.tick(player);
 
             // Actualizar maná máximo según rango y raza
             float targetMaxMana = profile.calculateMaxMana();

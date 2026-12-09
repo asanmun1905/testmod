@@ -3,6 +3,8 @@ package com.frieren.magic.network;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.client.ClientManaData;
 import com.frieren.magic.mana.ManaData;
+import com.frieren.magic.mana.SpellCasting;
+import com.frieren.magic.mana.GrimoireStudy;
 import com.frieren.magic.registry.ModAttachments;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -217,14 +219,14 @@ public class ModNetworking {
         registrar.playToServer(CastSpellPacket.TYPE, CastSpellPacket.STREAM_CODEC,
                 (packet, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
-                        com.frieren.magic.mana.SpellCasting.queueQuick(player, packet.slot());
+                        SpellCasting.queueQuick(player, packet.slot());
                     }
                 }));
 
         registrar.playToServer(StudySpellPacket.TYPE, StudySpellPacket.STREAM_CODEC,
                 (packet, context) -> context.enqueueWork(() -> {
                     if (context.player() instanceof ServerPlayer player) {
-                        com.frieren.magic.mana.GrimoireStudy.handle(player, packet);
+                        GrimoireStudy.handle(player, packet);
                     }
                 }));
 
@@ -304,7 +306,7 @@ public class ModNetworking {
                                 var profile = serverPlayer.getData(ModAttachments.PROFILE);
                                 var session = serverPlayer.getData(ModAttachments.MAGIC_SESSION);
                                 if (profile.hasChosenRace() && (!serverPlayer.hasPermissions(2)
-                                        || session.racePreviewUntil <= com.frieren.magic.mana.SpellCasting.clock(serverPlayer))) return;
+                                        || session.racePreviewUntil <= SpellCasting.clock(serverPlayer))) return;
                                 session.racePreviewUntil = 0;
                                 profile.setRace(race);
                                 profile.setHasChosenRace(true);
