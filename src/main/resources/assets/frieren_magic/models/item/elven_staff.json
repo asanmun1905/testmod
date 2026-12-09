@@ -1,0 +1,163 @@
+{
+  "credit": "Frieren Magic Mod - Refined Anime Elven Staff",
+  "textures": {
+    "particle": "frieren_magic:item/elven_staff",
+    "texture": "frieren_magic:item/elven_staff"
+  },
+  "elements": [
+    {
+      "name": "shaft",
+      "from": [7.25, -4.0, 7.25],
+      "to": [8.75, 18.0, 8.75],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 16], "texture": "#texture"},
+        "east": {"uv": [0, 0, 4, 16], "texture": "#texture"},
+        "south": {"uv": [0, 0, 4, 16], "texture": "#texture"},
+        "west": {"uv": [0, 0, 4, 16], "texture": "#texture"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#texture"},
+        "down": {"uv": [0, 12, 4, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "gold_handgrip",
+      "from": [6.75, 4.0, 6.75],
+      "to": [9.25, 8.5, 9.25],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "east": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "south": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "west": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#texture"},
+        "down": {"uv": [4, 12, 8, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "gold_collar",
+      "from": [6.5, 17.5, 6.5],
+      "to": [9.5, 19.5, 9.5],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "east": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "south": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "west": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#texture"},
+        "down": {"uv": [4, 12, 8, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "crescent_left_base",
+      "from": [4.75, 19.0, 7.25],
+      "to": [6.75, 21.5, 8.75],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "east": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "south": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "west": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#texture"},
+        "down": {"uv": [4, 12, 8, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "crescent_left_arc",
+      "from": [4.0, 21.5, 7.25],
+      "to": [5.5, 24.5, 8.75],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "east": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "south": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "west": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#texture"},
+        "down": {"uv": [4, 12, 8, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "crescent_top_arch",
+      "from": [5.5, 24.5, 7.25],
+      "to": [10.5, 26.0, 8.75],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "east": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "south": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "west": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#texture"},
+        "down": {"uv": [4, 12, 8, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "crescent_right_arc",
+      "from": [10.5, 21.5, 7.25],
+      "to": [12.0, 24.5, 8.75],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "east": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "south": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "west": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#texture"},
+        "down": {"uv": [4, 12, 8, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "crescent_right_base",
+      "from": [9.25, 19.0, 7.25],
+      "to": [11.25, 21.5, 8.75],
+      "faces": {
+        "north": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "east": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "south": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "west": {"uv": [4, 0, 8, 16], "texture": "#texture"},
+        "up": {"uv": [4, 0, 8, 4], "texture": "#texture"},
+        "down": {"uv": [4, 12, 8, 16], "texture": "#texture"}
+      }
+    },
+    {
+      "name": "ruby_core",
+      "from": [7.0, 20.75, 7.0],
+      "to": [9.0, 23.25, 9.0],
+      "faces": {
+        "north": {"uv": [8, 0, 12, 16], "texture": "#texture"},
+        "east": {"uv": [8, 0, 12, 16], "texture": "#texture"},
+        "south": {"uv": [8, 0, 12, 16], "texture": "#texture"},
+        "west": {"uv": [8, 0, 12, 16], "texture": "#texture"},
+        "up": {"uv": [8, 0, 12, 4], "texture": "#texture"},
+        "down": {"uv": [8, 12, 12, 16], "texture": "#texture"}
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [0, 90, 55],
+      "translation": [0, 3.5, 1.2],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [0, -90, -55],
+      "translation": [0, 3.5, 1.2],
+      "scale": [0.85, 0.85, 0.85]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, -90, 25],
+      "translation": [1.13, 2.5, 1.13],
+      "scale": [0.72, 0.72, 0.72]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, 90, -25],
+      "translation": [1.13, 2.5, 1.13],
+      "scale": [0.72, 0.72, 0.72]
+    },
+    "gui": {
+      "rotation": [0, 0, -45],
+      "translation": [0, -1.5, 0],
+      "scale": [0.55, 0.55, 0.55]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.6, 0.6, 0.6]
+    },
+    "fixed": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.6, 0.6, 0.6]
+    }
+  }
+}

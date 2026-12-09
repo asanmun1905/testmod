@@ -1,0 +1,23 @@
+{
+  "parent": "frieren_magic:aondor_root",
+  "display": {
+    "icon": {
+      "id": "minecraft:glowstone_dust"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.aondor_master.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.aondor_master.desc"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "master_aon": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

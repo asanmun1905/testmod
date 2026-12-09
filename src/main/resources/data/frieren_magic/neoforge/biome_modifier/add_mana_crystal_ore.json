@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "frieren_magic:mana_crystal_ore",
+  "step": "underground_ores"
+}

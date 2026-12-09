@@ -1,0 +1,30 @@
+{
+  "parent": "frieren_magic:aondor_root",
+  "display": {
+    "icon": {
+      "id": "frieren_magic:aon_grimoire"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.aondor_grimoire.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.aondor_grimoire.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_grimoire": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "frieren_magic:aon_grimoire"
+          }
+        ]
+      }
+    }
+  }
+}

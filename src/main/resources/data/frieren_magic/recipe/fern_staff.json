@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "P A",
+    " B ",
+    "P  "
+  ],
+  "key": {
+    "P": {
+      "item": "minecraft:dark_oak_planks"
+    },
+    "A": {
+      "item": "frieren_magic:mana_crystal"
+    },
+    "B": {
+      "item": "frieren_magic:apprentice_staff"
+    }
+  },
+  "result": {
+    "id": "frieren_magic:fern_staff",
+    "count": 1
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "frieren_magic:block/deepslate_mana_crystal_ore"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "parent": "frieren_magic:aondor_root",
+  "display": {
+    "icon": {
+      "id": "minecraft:amethyst_shard"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.aondor_combined.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.aondor_combined.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "combined_aon": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

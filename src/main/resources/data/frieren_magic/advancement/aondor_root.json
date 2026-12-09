@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "frieren_magic:aon_grimoire"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.aondor_root.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.aondor_root.desc"
+    },
+    "background": "minecraft:textures/gui/advancements/backgrounds/stone.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "cast_aon": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

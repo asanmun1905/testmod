@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:blue_orchid"
+    },
+    {
+      "item": "frieren_magic:mana_crystal"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "frieren_magic:blue_moon_weed"
+  }
+}

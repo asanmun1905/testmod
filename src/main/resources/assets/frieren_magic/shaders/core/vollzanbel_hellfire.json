@@ -1,0 +1,27 @@
+{
+    "vertex": "frieren_magic:vollzanbel_hellfire",
+    "fragment": "frieren_magic:vollzanbel_hellfire",
+    "attributes": [
+        "Position",
+        "UV0",
+        "Color"
+    ],
+    "samplers": [],
+    "uniforms": [
+        { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "ColorModulator", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+        { "name": "GameTime", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "StepFps", "type": "float", "count": 1, "values": [ 12.0 ] },
+        { "name": "PassMode", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "GlowIntensity", "type": "float", "count": 1, "values": [ 1.35 ] },
+        { "name": "PulseFreq", "type": "float", "count": 1, "values": [ 2.5 ] },
+        { "name": "CoreColor", "type": "float", "count": 3, "values": [ 0.039, 0.0, 0.020 ] },
+        { "name": "ShadowColorA", "type": "float", "count": 3, "values": [ 0.165, 0.122, 0.561 ] },
+        { "name": "ShadowColorB", "type": "float", "count": 3, "values": [ 0.353, 0.176, 0.612 ] },
+        { "name": "BodyColorA", "type": "float", "count": 3, "values": [ 0.831, 0.0, 0.102 ] },
+        { "name": "BodyColorB", "type": "float", "count": 3, "values": [ 1.0, 0.165, 0.227 ] },
+        { "name": "RimColorA", "type": "float", "count": 3, "values": [ 1.0, 0.604, 0.659 ] },
+        { "name": "RimColorB", "type": "float", "count": 3, "values": [ 1.0, 1.0, 1.0 ] }
+    ]
+}

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " MA",
+    "MBM",
+    " S "
+  ],
+  "key": {
+    "M": {
+      "item": "frieren_magic:mana_crystal"
+    },
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "B": {
+      "item": "frieren_magic:apprentice_staff"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "result": {
+    "id": "frieren_magic:elven_staff",
+    "count": 1
+  }
+}
