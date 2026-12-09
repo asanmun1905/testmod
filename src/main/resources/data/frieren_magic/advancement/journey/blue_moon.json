@@ -1,0 +1,32 @@
+{
+  "display": {
+    "icon": {
+      "id": "frieren_magic:blue_moon_weed"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.journey.blue_moon.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.journey.blue_moon.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "obtain_flower": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "frieren_magic:blue_moon_weed"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "parent": "frieren_magic:journey/root"
+}

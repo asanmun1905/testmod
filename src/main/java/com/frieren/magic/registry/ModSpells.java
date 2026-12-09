@@ -23,6 +23,7 @@ public class ModSpells {
     public static final Spell SORGANEIL = register(new SorganeilSpell());
 
     // Magia Folclórica y Percepción Sensorial
+    public static final Spell TEXTILE_CLEANSING = register(new TextileCleansingSpell());
     public static final Spell FLOWER_BED = register(new FlowerBedSpell());
     public static final Spell RUST_CLEAN = register(new RustCleanSpell());
     public static final Spell SEE_THROUGH = register(new SeeThroughSpell());

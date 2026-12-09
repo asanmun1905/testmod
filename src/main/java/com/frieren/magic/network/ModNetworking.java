@@ -339,6 +339,7 @@ public class ModNetworking {
 
     public static void syncProfileToPlayer(ServerPlayer player) {
         var profile = player.getData(ModAttachments.PROFILE);
+        com.frieren.magic.event.FrierenJourney.onProfileSynced(player, profile);
         PacketDistributor.sendToPlayer(player, new SyncProfilePacket(
                 profile.getRace().getDisplayName(),
                 profile.getTotalMagicXp(),

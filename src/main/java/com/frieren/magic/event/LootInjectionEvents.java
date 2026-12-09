@@ -50,7 +50,8 @@ public class LootInjectionEvents {
             new WeightedEntry(ModItems.GRIMOIRE_SORGANEIL, 8),
             new WeightedEntry(ModItems.GRIMOIRE_DAOSDORG, 12),
             new WeightedEntry(ModItems.GRIMOIRE_NEPHTEAR, 12),
-            new WeightedEntry(ModItems.GRIMOIRE_MEDROZOBALT, 6)
+            new WeightedEntry(ModItems.GRIMOIRE_MEDROZOBALT, 6),
+            new WeightedEntry(ModItems.GRIMOIRE_TEXTILE_CLEANSING, 6)
     );
 
     private static final List<WeightedEntry> ANCIENT_EPIC_GRIMOIRES = List.of(

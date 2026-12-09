@@ -147,10 +147,11 @@ public class WizardMenuScreen extends Screen {
             case "waldgose" -> "Levanta un tornado que atrae y daña.";
             case "bargland" -> "Fractura el suelo y golpea a los enemigos cercanos.";
             case "sorganeil" -> "Inmoviliza a un objetivo visible.";
-            case "flower_bed" -> "Hace florecer el terreno cercano.";
+            case "flower_bed" -> "Siembra donde apuntas. La flor de la otra mano sirve de patrón.";
+            case "textile_cleansing" -> "Apaga el fuego y sacude la escarcha. Agáchate para quitar el tinte de la armadura en la otra mano.";
             case "rust_clean", "bronze_cleansing" -> "Limpia metales y retira la oxidación.";
             case "see_through" -> "Revela presencias cercanas a través de obstáculos.";
-            case "mimic_detection" -> "Ayuda a distinguir mímicos de cofres reales.";
+            case "mimic_detection" -> "Distingue cofres auténticos y mímicos. Solo tú ves las marcas.";
             case "himmelsnacht" -> "Emite una onda de luz sagrada.";
             case "goldenherz" -> "Restaura salud y limpia efectos negativos.";
             case "black_hole" -> "Atrae entidades y colapsa en una explosión.";

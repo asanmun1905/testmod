@@ -61,6 +61,7 @@ public final class GrimoireStudy {
         session.study = null;
         var profile = player.getData(ModAttachments.PROFILE);
         if (profile.completeGrimoireStudy(study.spellId())) {
+            com.frieren.magic.event.FrierenJourney.onStudyCompleted(player);
             ModNetworking.syncProfileToPlayer(player);
         }
         sync(player, study.spellId(), 100);

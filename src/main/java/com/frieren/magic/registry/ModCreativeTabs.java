@@ -48,6 +48,7 @@ public class ModCreativeTabs {
 
                         // Grimorios de Magia Folclórica de Frieren
                         output.accept(ModItems.GRIMOIRE_FLOWER_BED.get());
+                        output.accept(ModItems.GRIMOIRE_TEXTILE_CLEANSING.get());
                         output.accept(ModItems.GRIMOIRE_RUST_CLEAN.get());
                         output.accept(ModItems.GRIMOIRE_SEE_THROUGH.get());
                         // Nuevos grimorios canónicos

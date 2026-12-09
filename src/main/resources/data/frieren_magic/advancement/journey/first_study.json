@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "frieren_magic:grimoire_flower_bed"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.journey.first_study.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.journey.first_study.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "study_spell": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "frieren_magic:journey/root"
+}
