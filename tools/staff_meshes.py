@@ -62,7 +62,7 @@ class Mesh:
                 k = (i+1) % sides
                 points = [rings[j][i], next_ring[i], next_ring[k], rings[j][k]]
                 if lens:
-                    coords = [uv(LENS, .5+(x-8)/3.62, .5-(y-23)/3.62) for x,y,z in points]
+                    coords = [uv(LENS, .5+(x-8)/2.54, .5-(y-23.9)/2.54) for x,y,z in points]
                 elif name in ('crescent', 'bezel'):
                     # Keep the gold highlight continuous along the arc.
                     u = .12+.74*((j % 6)/6 if (j//6)%2 == 0 else 1-(j % 6)/6)
@@ -99,48 +99,62 @@ class Mesh:
 def frieren():
     m = Mesh()
     m.stem('lacquer', [(8,y,r,t) for y,r,t in [
-        (-7.35,.39,GOLD),(-7.12,.62,GOLD),(-5.65,.62,FILIGREE),(-5.38,.67,GOLD),
-        (-5.18,.49,RED),(15.5,.51,GOLD),(15.64,.72,GOLD),(15.91,.73,FILIGREE),
-        (16.88,.68,GOLD),(17.12,.86,FILIGREE),(18.12,.91,GOLD),(18.36,1.05,GOLD),
-        (18.7,.78,GOLD),(19.36,.38,GOLD),(20.87,.26,GOLD)]])
-    # The outer arc stops short of the right-hand side. The inner bezel is closed.
+        (-7.35,.34,GOLD),(-7.17,.54,GOLD),(-6.62,.49,FILIGREE),(-6.52,.38,GOLD),
+        (-5.76,.36,SILVER),(-5.64,.42,GOLD),(-5.54,.31,RED),(19.06,.32,GOLD),
+        (19.16,.43,GOLD),(19.33,.42,FILIGREE),(20.22,.47,GOLD),(20.89,.63,GOLD),
+        (21.19,.44,GOLD),(21.64,.18,GOLD),(22.55,.14,GOLD)]])
+    # Blunt tips and a cloth winding on the lower left of the open arc.
     arc = []
-    for i in range(27):
-        t = radians(37 + 286*i/26)
-        w = [.09,.29,.43,.49][min(i,26-i,3)]
-        arc.append((8+4.12*cos(t),23+4.12*sin(t),8,w,w*1.14,t,GOLD))
+    for i in range(29):
+        t = radians(44 + 280*i/28)
+        w = [.19,.32,.39,.42][min(i,28-i,3)]
+        if 16 <= i <= 21:
+            w = .49
+        arc.append((8+2.84*cos(t),23.9+2.84*sin(t),8,w,w*1.1,t,
+                    SASH if 16 <= i < 21 else GOLD))
     m.sweep('crescent',arc)
-    m.sweep('bezel', [(8+2.25*cos(t),23+2.25*sin(t),8,.23,.31,t,GOLD)
+    m.sweep('bezel', [(8+1.47*cos(t),23.9+1.47*sin(t),8,.2,.26,t,GOLD)
                        for t in [i*pi/12 for i in range(24)]], 6, closed=True)
-    m.stem('ruby_socket',[(8,20.78,.41,GOLD),(8,21.22,.33,GOLD),(8,21.49,.47,GOLD)])
-    m.stem('upper_pin',[(8,24.5,.22,GOLD),(8,25.32,.19,GOLD)])
-    m.sweep('ruby', [(8,23+1.79*sin(t),8,1.79*cos(t),1.79*cos(t),0,RUBY)
+    m.stem('ruby_socket',[(8,22.37,.18,GOLD),(8,22.81,.22,GOLD)])
+    m.stem('upper_pin',[(8,25,.15,GOLD),(8,25.39,.14,GOLD)])
+    m.sweep('ruby', [(8,23.9+1.25*sin(t),8,1.25*cos(t),1.25*cos(t),0,RUBY)
                      for t in map(radians,[-80,-60,-40,-20,0,20,40,60,80])],16,lens=True)
-    m.stem('ribbon_knot',[(5.35,19.26,.59,SASH),(5.35,19.82,.81,SASH),(5.35,20.32,.5,SASH)])
-    for name,z,data in [('long_tail',8.24,[(4.26,13.07,.32),(4.89,15.2,.43),(4.61,17.04,.47),(5.34,19.8,.48)]),
-                        ('short_tail',7.72,[(3.24,15.18,.29),(3.36,16.53,.39),(4.68,18.19,.44),(5.28,19.76,.46)])]:
-        m.sweep(name,[(x,y,z,w,.16,0,SASH) for x,y,w in data],6)
+    m.stem('finial',[(8,26.8,.57,GOLD),(8,27.23,.39,GOLD),(8,27.71,.075,GOLD)],4)
+    m.sweep('ribbon',[(x,y,8,w,.13,0,t) for x,y,w,t in [
+        (4.91,16.14,.095,SASH),(5.02,16.56,.19,SASH),(5.22,17.09,.12,GOLD),
+        (5.28,17.27,.18,GOLD),(5.36,17.49,.14,SASH),(5.93,19.01,.36,SASH),
+        (6.37,20.36,.41,SASH),(6.88,21.32,.37,SASH)]],6)
     m.save('elven')
 
 
 def fern():
     m = Mesh()
-    # Continuous cross-sections through the crooked wood, cloth and silver.
-    m.stem('branch', [
-        (8,-7.4,.27,WOOD),(8,-7,.41,WOOD),(8,-5.88,.44,PURPLE),(8,-5.74,.61,PURPLE),
-        (8,-2.3,.62,PURPLE),(8,1.1,.61,PURPLE),(8,3.55,.64,PURPLE),(8,3.73,.69,PURPLE),
-        (8,4.04,.67,PURPLE),(8,4.19,.47,WOOD),(8,6.03,.5,SILVER),(8,6.14,.77,SILVER),
-        (8,6.45,.78,SILVER),(8,6.56,.68,CUFF),(8,8.94,.7,SILVER),(8,9.05,.8,SILVER),
-        (8,9.34,.78,SILVER),(8,9.45,.52,WOOD),(8,12,.54,WOOD),(8.12,13.45,.57,WOOD),
-        (8.64,14.55,.65,WOOD),(9.82,16.88,.74,SILVER),(9.96,17.12,.88,CUFF),
-        (10.02,17.77,.91,SILVER),(9.93,18.01,.76,WOOD),(9.45,18.73,.78,WOOD),
-        (8.17,20.44,.78,WOOD),(7.94,21.2,.79,PURPLE),(8.02,21.52,.94,PURPLE),
-        (8.35,22.17,.96,SILVER),(8.54,22.51,1.03,SILVER),(8.71,22.84,1.01,PURPLE),
-        (9.07,23.44,.98,PURPLE),(9.2,23.69,.85,WOOD),(9.83,24.8,.92,WOOD),
-        (10.19,25.79,.96,WOOD),(10.16,26.16,.83,WOOD),(10.04,26.48,.46,WOOD)])
-    m.stem('pendant',[(10.46,14.39,.09,RUBY),(10.46,14.68,.37,RUBY),(10.46,15.28,.32,
-        GOLD),(10.46,15.45,.23,PURPLE),(10.46,15.55,.11,PURPLE),(10.46,16.9,.12,
-        SILVER),(10.34,17.39,.18,SILVER)],6,8.32)
+    # The grip tapers into the exposed wooden foot. The stations above
+    # the sleeve follow the shallow offset of the branch in the front view.
+    branch = [
+        (8.06,-7.4,.08,WOOD),(7.81,-6.76,.31,WOOD),(7.72,-5.24,.34,PURPLE),
+        (7.72,-5.15,.38,PURPLE),(7.79,-2.36,.45,PURPLE),(7.87,.74,.5,PURPLE),
+        (7.95,3.8,.56,PURPLE),(8,5.86,.63,PURPLE),(8,6.69,.67,PURPLE),
+        (8,6.86,.55,WOOD),(8,8.29,.62,SILVER),(8,8.4,.83,SILVER),
+        (8,8.64,.86,CUFF),(8.05,9.79,.9,CUFF),(8.1,10.96,.93,SILVER),
+        (8.11,11.23,.87,SILVER),(8.12,11.36,.62,WOOD),(8.1,11.78,.6,SILVER),
+        (8.1,11.84,.77,SILVER),(8.1,11.99,.76,WOOD),(8.1,12.12,.76,SILVER),
+        (8.1,12.25,.78,SILVER),(8.1,12.31,.61,WOOD),(8.28,13.65,.63,WOOD),
+        (8.25,14.06,.64,WOOD),(7.91,14.83,.61,SILVER),(7.85,14.93,.84,SILVER),
+        (7.78,15.09,.82,CUFF),(7.45,15.81,.8,SILVER),(7.37,15.97,.84,SILVER),
+        (7.31,16.07,.62,WOOD),(6.78,16.98,.83,WOOD),(6.75,17.46,.79,WOOD),
+        (6.9,19.11,.53,PURPLE),(6.9,19.19,.62,PURPLE),(6.86,20.5,.63,SILVER),
+        (6.86,20.55,.77,SILVER),(6.82,20.93,.77,PURPLE),(6.8,21,.63,PURPLE),
+        (6.61,21.98,.84,PURPLE),(6.86,23.12,.79,WOOD),(7.05,24.47,.84,WOOD),
+        (7.14,25.21,1.04,WOOD),(6.89,26,.65,WOOD),(6.6,26.55,.16,WOOD)]
+    m.sweep('branch',[(x,y,8,r,r,radians(25 if 14.83 <= y <= 16.07 else 0),tile)
+                      for x,y,r,tile in branch])
+    m.stem('rivet',[(7.62,15.32,.09,SILVER),(7.62,15.45,.16,SILVER),
+                    (7.62,15.58,.08,SILVER)],6,8.74)
+    # The drop hangs from the purple wrap above the elbow.
+    m.stem('pendant',[(4.75,14.06,.045,RUBY),(4.92,14.53,.22,RUBY),
+        (5.09,15.04,.215,RUBY),(5.24,15.45,.075,GOLD),(5.31,15.63,.105,PURPLE),
+        (5.96,17.63,.13,PURPLE),(6.55,19.37,.14,PURPLE)],6,8.22)
     m.save('fern')
 
 
