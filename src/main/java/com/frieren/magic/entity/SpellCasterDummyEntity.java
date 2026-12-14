@@ -174,36 +174,11 @@ public class SpellCasterDummyEntity extends PathfinderMob {
                         this.barrierMana = Math.min(MAX_BARRIER_MANA, this.barrierMana + 1.5f);
                         this.entityData.set(DATA_BARRIER_INTEGRITY, this.barrierMana / MAX_BARRIER_MANA);
                     }
-                    deflectIncomingProjectiles(serverLevel);
+
                 }
             } else if ("zoltraak_rapid".equals(spellId) && this.tickCount % 3 == 0) {
                 fireRapidShot(serverLevel);
             }
-        }
-    }
-
-    private void deflectIncomingProjectiles(ServerLevel serverLevel) {
-        Vec3 look = this.getLookAngle().normalize();
-        Vec3 barrierCenter = this.getEyePosition().add(look.scale(1.65));
-        AABB deflectBox = AABB.ofSize(barrierCenter, 4.4, 4.4, 4.4);
-        for (Projectile p : serverLevel.getEntitiesOfClass(Projectile.class, deflectBox,
-                proj -> proj.isAlive() && proj.getOwner() != this)) {
-            Vec3 toProj = p.position().subtract(this.getEyePosition());
-            if (look.dot(toProj.normalize()) < 0.15) continue;
-            if (!consumeBarrierMana(1.2f)) break;
-            Vec3 pushDir = toProj.normalize().add(0, 0.2, 0);
-            double speed = Math.max(1.0, p.getDeltaMovement().length() * 1.2);
-            p.setDeltaMovement(pushDir.scale(speed));
-            p.hasImpulse = true;
-            p.hurtMarked = true;
-            if (p instanceof ZoltraakProjectileEntity zp) {
-                com.frieren.magic.spell.DefensiveBarrierSpell.notifyBarrierSpellHit(
-                        serverLevel, this, zp.isRapid() ? "zoltraak_rapid" : "zoltraak_single", pushDir);
-            } else {
-                com.frieren.magic.spell.DefensiveBarrierSpell.notifyBarrierSpellHit(
-                        serverLevel, this, "zoltraak_rapid", pushDir);
-            }
-            serverLevel.playSound(null, p.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.2f, 1.4f);
         }
     }
 

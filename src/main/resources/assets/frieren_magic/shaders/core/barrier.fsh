@@ -1,0 +1,17 @@
+#version 150
+uniform vec4 ColorModulator;
+in vec4 vertexColor;
+in vec2 texCoord0;
+out vec4 fragColor;
+
+void main() {
+    vec2 p = abs(2.0 * texCoord0 - 1.0) * vec2(1.18, 1.02191);
+    float d = max(p.y, dot(p, vec2(.8660254, .5))) - .8660254;
+    float aa = clamp(.55 * fwidth(d), .004, .08);
+    float seam = 1.0 - smoothstep(.012, .027 + aa, abs(d));
+    float glow = exp(-abs(d) * 20.0);
+    float film = (1.0 - smoothstep(-aa, aa, d)) * (.075 + .065 * texCoord0.y);
+    float alpha = min(1.0, film + .75 * seam + .25 * glow);
+    vec3 rgb = mix(vec3(.12,.73,.85), vertexColor.rgb, .8 * seam + .2 * glow);
+    fragColor = vec4(rgb, alpha * vertexColor.a) * ColorModulator;
+}

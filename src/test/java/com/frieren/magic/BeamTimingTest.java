@@ -9,6 +9,7 @@ class BeamTimingTest {
     void chargeAndTravelFollowTheSameClock() {
         assertEquals(0, BeamTiming.length(60, 0.25, 0.30, 60));
         assertEquals(0.5, BeamTiming.length(60, 0.30, 0.30, 60));
+        assertEquals(5.7, BeamTiming.length(60, 0.35, 0.30, 60), 1e-6);
         assertEquals(12, BeamTiming.length(60, 0.50, 0.30, 60), 1e-6);
         assertEquals(60, BeamTiming.length(60, 2, 0.30, 60));
     }

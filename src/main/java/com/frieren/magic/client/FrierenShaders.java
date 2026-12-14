@@ -45,6 +45,10 @@ public class FrierenShaders {
     private static ShaderInstance bloomDownShader;
     private static ShaderInstance bloomUpShader;
 
+    private static ShaderInstance barrierShader;
+    public static final RenderType BARRIER = createShaderRenderType(
+            "frieren_barrier", () -> barrierShader, RenderStateShard.TRANSLUCENT_TRANSPARENCY);
+
     private static final RenderType ZOLTRAAK_BEAM_RENDER_TYPE = createShaderRenderType(
             "frieren_zoltraak_beam", () -> zoltraakBeamShader, RenderStateShard.ADDITIVE_TRANSPARENCY);
 
@@ -139,6 +143,7 @@ public class FrierenShaders {
     }
 
     public static void onRegisterShaders(RegisterShadersEvent event) {
+        registerCoreShader(event, "barrier", DefaultVertexFormat.POSITION_TEX_COLOR, s -> barrierShader = s);
         spellMaterialShader = null;
         registerCoreShader(event, "spell_material", DefaultVertexFormat.POSITION_TEX_COLOR, s -> spellMaterialShader = s);
         registerCoreShader(event, "zoltraak_beam", DefaultVertexFormat.POSITION_TEX_COLOR, s -> zoltraakBeamShader = s);
@@ -196,8 +201,18 @@ public class FrierenShaders {
         return ZOLTRAAK_LARGE_RENDER_TYPE;
     }
 
-    public static void applyZoltraakLargeUniforms(float expandProgress, net.minecraft.world.phys.Vec3 direction) {
+    public static void applyZoltraakLargeUniforms(float expandProgress, net.minecraft.world.phys.Vec3 direction,
+                                                   com.frieren.magic.spell.BarrierPlane.Contact contact,
+                                                   net.minecraft.world.phys.Vec3 camera) {
         if (zoltraakLargeShader == null) return;
+        var clip = zoltraakLargeShader.getUniform("ShieldPlane");
+        if (clip != null) {
+            if (contact == null) clip.set(0f, 0f, 0f, 1f);
+            else {
+                var n = contact.normal();
+                clip.set((float)n.x, (float)n.y, (float)n.z, (float)n.dot(camera.subtract(contact.point())) - .035f);
+            }
+        }
         var axis = zoltraakLargeShader.getUniform("BeamAxis");
         if (axis != null) axis.set((float) direction.x, (float) direction.y, (float) direction.z);
         setUniform1f(zoltraakLargeShader, "GlowIntensity", com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_GLOW_INTENSITY.get().floatValue());

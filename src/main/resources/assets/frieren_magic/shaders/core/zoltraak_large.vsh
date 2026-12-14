@@ -12,6 +12,7 @@ out vec4 vertexColor;
 out vec2 texCoord0;
 out vec3 viewPos;
 uniform vec3 BeamAxis;
+uniform vec4 ShieldPlane;
 flat out vec3 viewAxis;
 out vec3 viewNormal;
 
@@ -27,6 +28,9 @@ void main() {
     float amp = 0.085 * breath * smoothstep(0.0, 0.08, UV0.x) * (1.0 - smoothstep(0.95, 1.0, UV0.x));
     vec3 displacedPos = Position + worldNormal * (n * amp);
 
+    // Stop the near side of an oblique cross-section on the shield, including displacement.
+    float behind = min(dot(ShieldPlane, vec4(displacedPos, 1.0)), 0.0);
+    displacedPos -= behind * ShieldPlane.xyz;
     vec4 mvPos = ModelViewMat * vec4(displacedPos, 1.0);
     gl_Position = ProjMat * mvPos;
     viewPos = mvPos.xyz;

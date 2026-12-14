@@ -52,6 +52,11 @@ public class ModConfig {
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_BURST_DAMAGE;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_KNOCKBACK;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_BELL_RADIUS;
+    public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_SCALE;
+
+    public static float largeBell() {
+        return (float)(ZOLTRAAK_LARGE_BELL_RADIUS.get() * ZOLTRAAK_LARGE_SCALE.get());
+    }
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_CYLINDER_RADIUS;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_GLOW_INTENSITY;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_BLOOM_THRESHOLD;
@@ -252,6 +257,8 @@ public class ModConfig {
                 .defineInRange("burstDamage", 45.0, 1.0, 200.0);
         ZOLTRAAK_LARGE_KNOCKBACK = b.comment("Fuerza de retroceso aplicada a los mobs alcanzados por Zoltraak Large.")
                 .defineInRange("knockback", 0.05, 0.0, 6.0);
+        ZOLTRAAK_LARGE_SCALE = b.comment("Escala visual del sello, cuerpo y aros. El radio de daño se configura con hitRadius.")
+                .defineInRange("visualScale", 2.1, 0.5, 3.0);
         ZOLTRAAK_LARGE_BELL_RADIUS = b.comment("Radio de la campana inicial (trompeta) de Zoltraak Large.")
                 .defineInRange("bellRadius", 1.7, 0.8, 8.0);
         ZOLTRAAK_LARGE_CYLINDER_RADIUS = b.comment("Radio del cilindro largo de Zoltraak Large.")

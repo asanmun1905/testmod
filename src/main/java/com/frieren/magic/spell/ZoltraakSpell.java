@@ -119,8 +119,9 @@ public class ZoltraakSpell implements Spell {
         double maxRange = isLarge
                 ? com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_RANGE.get()
                 : com.frieren.magic.ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
-        BlockHitResult hit = trace(player, eyePos, look, maxRange);
-        Vec3 limit = hit.getLocation();
+        BeamPath path = beamPath(player, eyePos, start, look, maxRange, 1, isLarge);
+        BlockHitResult hit = path.block();
+        Vec3 limit = path.end();
         if (limit.subtract(start).dot(look) <= 0) return;
         double distance = start.distanceTo(limit);
         double length = isLarge ? BeamTiming.length(distance, activeTicks / 20.0,
@@ -149,6 +150,10 @@ public class ZoltraakSpell implements Spell {
                     ? com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_TICK_DAMAGE.get().floatValue()
                     : com.frieren.magic.ModConfig.ZOLTRAAK_SINGLE_TICK_DAMAGE.get().floatValue();
             float tickDamage = baseTickDmg + (mastery - 1) * 1.8f;
+            if (path.shield() != null && length >= distance) {
+                DefensiveBarrierSpell.absorb(serverLevel, path.shield(), isLarge ? "zoltraak_large" : "zoltraak_single",
+                        tickDamage * .2f);
+            }
             double hitRadius = isLarge
                     ? com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get()
                     : 1.25;
@@ -157,10 +162,10 @@ public class ZoltraakSpell implements Spell {
             AABB beamBox = new AABB(start, end).inflate(hitRadius + 0.5);
             List<LivingEntity> targets = serverLevel.getEntitiesOfClass(LivingEntity.class, beamBox,
                     e -> e != player && e.isAlive()
+                            && (path.shield() == null || path.shield().inFront(e.getBoundingBox().getCenter()))
                             && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
                             && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
             for (LivingEntity target : targets) {
-                DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, isLarge ? "zoltraak_large" : "zoltraak_single", look);
                 MagicPractice.hit(player, target, serverLevel.damageSources().magic(), tickDamage);
                 target.invulnerableTime = 0;
                 if (knockback > 0.01) {
@@ -171,7 +176,7 @@ public class ZoltraakSpell implements Spell {
             }
         }
 
-        if (isLarge && length >= distance && activeTicks % 4 == 0 && hit.getType() != HitResult.Type.MISS) {
+        if (isLarge && path.shield() == null && length >= distance && activeTicks % 4 == 0 && hit.getType() != HitResult.Type.MISS) {
             ModNetworking.sendSpellVfx(serverLevel, "zoltraak_large_sparks", end, end, 1.4f, 8);
             serverLevel.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                             ParticleTypes.BLOCK, level.getBlockState(hit.getBlockPos())),
@@ -194,7 +199,25 @@ public class ZoltraakSpell implements Spell {
         Vec3 origin = eye.add(look.scale(2.15 - fraction * 0.55)).add(right.scale(lateral)).add(up.scale(height));
         Vec3 offset = origin.subtract(eye);
         if (trace(caster, eye, offset.normalize(), offset.length()).getType() != HitResult.Type.MISS) return null;
+        if (BarrierPlane.first(caster.level(), caster, eye, origin, 1) != null) return null;
         return origin;
+    }
+
+    public record BeamPath(BlockHitResult block, BarrierPlane.Contact shield) {
+        public Vec3 end() {
+            return shield == null ? block.getLocation() : shield.axisPoint();
+        }
+    }
+
+    public static BeamPath beamPath(LivingEntity caster, Vec3 eye, Vec3 muzzle, Vec3 look, double range, float tick, boolean large) {
+        BlockHitResult block = trace(caster, eye, look, range);
+        Vec3 end = block.getLocation();
+        if (end.subtract(muzzle).dot(look) <= 0) return new BeamPath(block, null);
+        // A shield between eye and casting seal must also prevent casting through it.
+        var contact = BarrierPlane.first(caster.level(), caster, eye, muzzle, tick);
+        if (contact == null) contact = BarrierPlane.first(caster.level(), caster, muzzle, end, tick,
+                large ? com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get() : 0);
+        return new BeamPath(block, contact);
     }
 
     public static BlockHitResult trace(LivingEntity caster, Vec3 eye, Vec3 look, double range) {
@@ -253,17 +276,19 @@ public class ZoltraakSpell implements Spell {
             Vec3 eyePos = player.getEyePosition();
             Vec3 look = player.getLookAngle().normalize();
             Vec3 start = eyePos.add(look.scale(2.5));
-            Vec3 end = trace(player, eyePos, look, maxRange).getLocation();
+            BeamPath path = beamPath(player, eyePos, start, look, maxRange, 1, true);
+            Vec3 end = path.end();
             if (end.subtract(start).dot(look) <= 0) return;
 
             if (level instanceof ServerLevel sl) {
+                if (path.shield() != null) DefensiveBarrierSpell.absorb(sl, path.shield(), "zoltraak_large", damage * .2f);
                 AABB beamBox = new AABB(start, end).inflate(hitRadius + 0.5);
                 List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, beamBox,
                         e -> e != player && e.isAlive()
+                            && (path.shield() == null || path.shield().inFront(e.getBoundingBox().getCenter()))
                             && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
                             && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
                 for (LivingEntity target : targets) {
-                    DefensiveBarrierSpell.notifyBarrierSpellHit(sl, target, "zoltraak_large", look);
                     MagicPractice.hit(player, target, sl.damageSources().magic(), damage);
                     target.invulnerableTime = 0;
                     if (knockback > 0.01) {
@@ -273,7 +298,7 @@ public class ZoltraakSpell implements Spell {
                     }
                 }
                 ModNetworking.sendSpellVfx(sl, "zoltraak_large", start, end, 2.2f, 22);
-                ModNetworking.sendSpellVfx(sl, "zoltraak_large_sparks", end, end, 1.8f, 10);
+                if (path.shield() == null) ModNetworking.sendSpellVfx(sl, "zoltraak_large_sparks", end, end, 1.8f, 10);
             }
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.2f, 0.95f);

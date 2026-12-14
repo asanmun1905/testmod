@@ -102,3 +102,25 @@ assert max(sample_large((1,0,0))) < 12, "white beam core"
 assert min(sample_large((0,1,0))) > 180, "lost silhouette"
 assert max(sample_large((0,0,1))) < 12, "bright cap"
 print("Zoltraak grazing view: dark core, white edge and dark cap passed")
+
+# A transparent film, luminous shared edge, and transparent corners.
+def quad_sample(name):
+    probe.use()
+    probe.clear()
+    verts = [(x,y,0,(x+1)/2,(y+1)/2,.58,.99,1,1) for y in (-1,1) for x in (-1,1)]
+    draw(programs[name], verts, "3f 2f 4f", "Position", "UV0", "Color")
+    return lambda x,y: tuple(probe.read(viewport=(x,y,1,1),components=4))
+
+cell = quad_sample("barrier")
+assert 0 < cell(32,32)[3] < 55 and cell(1,1)[3] == 0
+assert cell(32,59)[3] > 170 and cell(32,59)[1] > 190
+bolt = quad_sample("zoltraak_beam")
+assert min(bolt(32,32)[:3]) > 220 and bolt(32,44)[2] > bolt(32,44)[0]
+assert max(bolt(32,0)[:3]) < 8
+large["ShieldPlane"].value = (-.8, -.6, 0, 0)
+probe.clear()
+draw(large, [(x,y,-.8,0,0,.5,.5,1,1) for y in (-1,1) for x in (-1,1)],
+     "3f 2f 4f", "Position", "UV0", "Color")
+assert probe.read(viewport=(48,48,1,1),components=4)[3] == 0
+assert probe.read(viewport=(16,16,1,1),components=4)[3] == 255
+print("Barrier film, seam, Single/Rapid core and oblique Large clipping passed")

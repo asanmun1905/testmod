@@ -77,6 +77,8 @@ public class ZoltraakProjectileEntity extends ThrowableItemProjectile {
                 setDeltaMovement(getDeltaMovement().normalize().scale(remaining));
             }
         }
+        if (level() instanceof ServerLevel server &&
+                com.frieren.magic.spell.DefensiveBarrierSpell.interceptStep(server, this)) return;
         super.tick();
         if (isRemoved()) return;
         if (this.level().isClientSide) {

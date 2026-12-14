@@ -36,12 +36,13 @@ void main() {
     float thread = noise(vec2(x * 14.0 - seconds * 9.0, texCoord0.y * 13.0));
     float edge = r + (ripple - 0.5) * 0.08;
     float aa = clamp(fwidth(r) * 0.5, 0.012, 0.18);
-    float core = 1.0 - smoothstep(0.22 - aa, 0.24 + aa, edge);
-    float fringe = 1.0 - smoothstep(0.26, 0.46 + aa, edge);
-    float halo = (1.0 - smoothstep(0.25, 1.0, r)) * 0.22;
-    float glint = smoothstep(0.66, 0.91, thread) * (1.0 - smoothstep(0.0, 0.09 + aa, abs(edge - 0.53)));
-    float alpha = min(1.0, core + 0.54 * fringe + halo + 0.42 * glint) * endFade * vertexColor.a;
-    vec3 pearl = mix(EdgeColor, vec3(0.83, 0.81, 1.0), 0.36 + 0.18 * ripple);
-    vec3 rgb = mix(pearl, vec3(1.0) * GlowIntensity, core);
-    fragColor = vec4(rgb * alpha, alpha) * ColorModulator;
+    float core = 1.0 - smoothstep(.255 - aa, .29 + aa, edge);
+    float rim = 1.0 - smoothstep(.33, .50 + aa, edge);
+    float halo = exp(-4.3 * max(0.0, r - .34)) * (1.0 - smoothstep(.74, 1.0, r));
+    float stream = .54 + .08 * sin(x * 19.0 - seconds * 6.0) + .09 * (thread - .5);
+    float arc = (1.0 - smoothstep(0.0, .045 + aa, abs(r - stream))) * smoothstep(.35,.76,thread);
+    vec3 cyan = mix(EdgeColor, vec3(.15,.64,1.0), .46);
+    vec3 light = cyan * (.30 * halo + .66 * rim) + vec3(.59,.83,1.0) * arc;
+    light = mix(light, vec3(1.0, .99, 1.0), core);
+    fragColor = vec4(light * GlowIntensity * vertexColor.a * endFade, 1.0) * ColorModulator;
 }

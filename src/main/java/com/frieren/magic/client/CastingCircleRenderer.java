@@ -143,7 +143,7 @@ public class CastingCircleRenderer {
 
     // Keep the glyph just behind the opaque beam cap, with its rim outside the bell.
     private static float largeRadius() {
-        return com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_BELL_RADIUS.get().floatValue() * 1.18f;
+        return com.frieren.magic.ModConfig.largeBell() * 1.18f;
     }
 
     private static void renderCirclePass(Minecraft mc, Vec3 camPos, PoseStack poseStack,

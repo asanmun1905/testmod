@@ -1,0 +1,130 @@
+package com.frieren.magic.spell;
+
+import com.frieren.magic.entity.SpellCasterDummyEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Flat topped, odd-column honeycomb shared by collision, particles and rendering. */
+public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float integrity) {
+    public static final double DISTANCE = 2.1;
+    public static final float RADIUS = .32f;
+    public static final float HEIGHT = (float) Math.sqrt(3) * RADIUS;
+    public static final List<Cell> CELLS = cells();
+
+    public record Cell(float x, float y, float loss) {
+        public float presence(float integrity) {
+            return Math.clamp((integrity - loss) / .12f, 0f, 1f);
+        }
+
+        public boolean contains(double u, double v) {
+            double dy = Math.abs(v - y);
+            return dy <= HEIGHT / 2 + 1e-6 && Math.abs(u - x) + dy / Math.sqrt(3) <= RADIUS + 1e-6;
+        }
+    }
+
+    private static List<Cell> cells() {
+        var result = new ArrayList<Cell>();
+        for (int c = -5; c <= 5; c++) {
+            for (int r = -5; r <= 5; r++) {
+                float x = 1.5f * RADIUS * c;
+                float y = HEIGHT * (r + (c & 1) * .5f);
+                double distance = Math.hypot(x / 2.52, y / 2.05);
+                if (distance > 1) continue;
+                float noise = ((c * 73856093 ^ r * 19349663) & 255) / 255f;
+                result.add(new Cell(x, y, (float) (distance * distance * (.35 + .5 * noise))));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    public static boolean active(LivingEntity e) {
+        return e.isAlive() && (e instanceof SpellCasterDummyEntity d && d.isDefensiveBarrierActive()
+                || e instanceof Player && (e.level().isClientSide ? DefensiveBarrierSpell.clientActive(e.getUUID())
+                : DefensiveBarrierSpell.isBarrierActive(e.getUUID())));
+    }
+
+    public static BarrierPlane of(LivingEntity e, float tick) {
+        Vec3 n = e.getViewVector(tick).normalize();
+        Vec3 x = Vec3.directionFromRotation(0, e.getViewYRot(tick) + 90).normalize();
+        return new BarrierPlane(e.getEyePosition(tick).add(n.scale(DISTANCE)), n, x, x.cross(n).normalize(),
+                DefensiveBarrierSpell.integrity(e));
+    }
+
+    public Vec3 intersect(Vec3 start, Vec3 end) {
+        return intersection(start, end, 0);
+    }
+
+    private Vec3 intersection(Vec3 start, Vec3 end, double radius) {
+        double a = start.subtract(center).dot(normal);
+        double b = end.subtract(center).dot(normal);
+        if (a < 0 || b > 0 || a - b < 1e-8) return null;
+        Vec3 point = start.lerp(end, a / (a - b));
+        Vec3 local = point.subtract(center);
+        double x = local.dot(right), y = local.dot(up);
+        for (Cell cell : CELLS) {
+            if (cell.presence(integrity) > .08f && cell.contains(x, y)) return point;
+        }
+        // Large has a finite footprint. Project hexagon edges perpendicular to the
+        // beam, then find the closest point on an intact edge in that projection.
+        if (radius <= 0) return null;
+        Vec3 axis = end.subtract(start).normalize();
+        Vec3 best = null;
+        double bestSq = radius * radius;
+        if (local.cross(axis).lengthSqr() > (radius + 3) * (radius + 3)) return null;
+        for (Cell cell : CELLS) {
+            if (cell.presence(integrity) <= .08f) continue;
+            Vec3 origin = center.add(right.scale(cell.x)).add(up.scale(cell.y));
+            Vec3 prev = origin.add(right.scale(RADIUS));
+            for (int i = 1; i <= 6; i++) {
+                double angle = i * Math.PI / 3;
+                Vec3 next = origin.add(right.scale(RADIUS * Math.cos(angle))).add(up.scale(RADIUS * Math.sin(angle)));
+                Vec3 edge = next.subtract(prev).cross(axis);
+                Vec3 offset = point.subtract(prev).cross(axis);
+                double t = Math.clamp(offset.dot(edge) / Math.max(1e-12, edge.lengthSqr()), 0, 1);
+                double sq = offset.subtract(edge.scale(t)).lengthSqr();
+                if (sq < bestSq) {
+                    Vec3 candidate = prev.lerp(next, t);
+                    if (candidate.subtract(start).dot(axis) >= 0 && candidate.subtract(end).dot(axis) <= 0) {
+                        bestSq = sq;
+                        best = candidate;
+                    }
+                }
+                prev = next;
+            }
+        }
+        return best;
+    }
+
+    public record Contact(LivingEntity owner, Vec3 point, Vec3 normal, Vec3 axisPoint) {
+        public boolean inFront(Vec3 p) {
+            return p.subtract(point).dot(normal) > 0;
+        }
+    }
+
+    public static Contact first(Level level, Entity caster, Vec3 start, Vec3 end, float tick) {
+        return first(level, caster, start, end, tick, 0);
+    }
+
+    public static Contact first(Level level, Entity caster, Vec3 start, Vec3 end, float tick, double radius) {
+        Contact best = null;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(5 + radius),
+                e -> e != caster && active(e))) {
+            var plane = of(e, tick);
+            Vec3 p = plane.intersection(start, end, radius);
+            if (p == null) continue;
+            double a = start.subtract(plane.center).dot(plane.normal);
+            Vec3 axisPoint = start.lerp(end, a / start.subtract(end).dot(plane.normal));
+            if (best == null || start.distanceToSqr(axisPoint) < start.distanceToSqr(best.axisPoint)) {
+                best = new Contact(e, p, plane.normal, axisPoint);
+            }
+        }
+        return best;
+    }
+}

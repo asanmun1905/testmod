@@ -69,5 +69,12 @@ void main() {
     float rimAmount = clamp(fineRim + motes * 0.52 + frontCrest, 0.0, 1.0);
     vec3 col = mix(vec3(0.012, 0.009, 0.028), RimColor * clamp(GlowIntensity, 0.6, 2.0), rimAmount);
 
+    // Long broken strands travel along the flanks, leaving the central ink untouched.
+    float angle = texCoord0.y * 6.2831853;
+    float lane = sin(angle * 17.0 + 0.7 * sin(angle * 5.0 + t * 1.8)
+                     + sin(texCoord0.x * 17.0 - t * 4.0) * 0.8);
+    float strand = smoothstep(.91, .997, lane) * smoothstep(.38, .73, n1);
+    float flank = smoothstep(.15, .66, fresnel) * (1.0 - fineRim);
+    col += vec3(.12,.27,1.0) * flank * (.23 + strand * 1.25 + .48 * n2);
     fragColor = vec4(col, fade) * ColorModulator;
 }

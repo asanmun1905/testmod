@@ -94,11 +94,21 @@ public class ZoltraakRenderer extends EntityRenderer<ZoltraakProjectileEntity> {
             pts.add(fwd.scale(0.35));
         }
 
+        // Clip the predicted head and trail during the server's removal round trip.
+        Vec3 tail = entityPos.add(pts.getFirst());
+        var contact = com.frieren.magic.spell.BarrierPlane.first(entity.level(), entity.getOwner(),
+                tail, entityPos.add(pts.getLast()), partialTick);
+        if (contact != null) {
+            Vec3 local = contact.point().subtract(entityPos);
+            while (pts.size() > 1 && pts.getLast().subtract(local).dot(contact.normal()) <= 0) pts.removeLast();
+            pts.add(local);
+        }
+
         VertexConsumer consumer = bufferSource.getBuffer(FrierenShaders.getZoltraakBeamRenderType());
         Matrix4f mat = poseStack.last().pose();
 
-        float headHalfWidth = rapid ? 0.18f : 0.32f;
-        float tailHalfWidth = rapid ? 0.038f : 0.09f;
+        float headHalfWidth = rapid ? 0.24f : 0.41f;
+        float tailHalfWidth = rapid ? 0.11f : 0.18f;
         int n = pts.size();
         for (int i = 0; i < n - 1; i++) {
             float u0 = (float) i / (n - 1);

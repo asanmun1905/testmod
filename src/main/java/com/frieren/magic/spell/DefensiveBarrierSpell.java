@@ -13,7 +13,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
+
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,7 +22,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.List;
+import net.minecraft.world.entity.LivingEntity;
+import com.frieren.magic.entity.SpellCasterDummyEntity;
+import com.frieren.magic.entity.ZoltraakProjectileEntity;
+import net.minecraft.world.level.ClipContext;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,8 +39,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @EventBusSubscriber(modid = FrierenMagic.MOD_ID)
 public class DefensiveBarrierSpell implements Spell {
     private static final float FRONTAL_DAMAGE_MULTIPLIER = 0.04f; // Reduce un 96% el daño entrante cuando está intacta
-    private static final double BARRIER_DISTANCE = 1.65;
-    private static final double BARRIER_RADIUS = 2.2;
+    private static final double BARRIER_DISTANCE = BarrierPlane.DISTANCE;
+    private static final Map<UUID, Float> CLIENT_INTEGRITY = new ConcurrentHashMap<>();
+    private static final Map<UUID, Float> LAST_SENT = new ConcurrentHashMap<>();
     private static final float PROJECTILE_BLOCK_MANA_COST = 1.2f; // Coste de maná por proyectil desviado (5x más resistente)
 
     private static final Map<UUID, Boolean> ACTIVE_BARRIERS = new ConcurrentHashMap<>();
@@ -76,11 +80,31 @@ public class DefensiveBarrierSpell implements Spell {
         return ACTIVE_BARRIERS.getOrDefault(playerId, false);
     }
 
-    public static void setClientBarrierActive(UUID playerId, boolean active) {
-        if (active) {
-            ACTIVE_BARRIERS.put(playerId, true);
-        } else {
-            ACTIVE_BARRIERS.remove(playerId);
+    public static void setClientBarrierActive(UUID id, boolean active, float integrity) {
+        if (active) CLIENT_INTEGRITY.put(id, integrity);
+        else CLIENT_INTEGRITY.remove(id);
+    }
+
+    public static void clearClientBarriers() {
+        CLIENT_INTEGRITY.clear();
+    }
+
+    public static boolean clientActive(UUID id) {
+        return CLIENT_INTEGRITY.containsKey(id);
+    }
+
+    public static float integrity(LivingEntity e) {
+        if (e instanceof SpellCasterDummyEntity d) return d.getBarrierIntegrity();
+        if (e.level().isClientSide) return CLIENT_INTEGRITY.getOrDefault(e.getUUID(), 0f);
+        ManaData mana = e.getData(ModAttachments.MANA);
+        return Math.clamp(mana.getCurrentMana() / Math.max(1f, mana.getMaxMana()), 0f, 1f);
+    }
+
+    @SubscribeEvent
+    public static void startTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer viewer && event.getTarget() instanceof ServerPlayer target) {
+            PacketDistributor.sendToPlayer(viewer, new SyncBarrierPacket(target.getUUID(),
+                    isBarrierActive(target.getUUID()), integrity(target)));
         }
     }
 
@@ -130,10 +154,11 @@ public class DefensiveBarrierSpell implements Spell {
             }
         } else {
             ACTIVE_BARRIERS.remove(playerId);
+            LAST_SENT.remove(playerId);
         }
 
         // Sincronizar estado a todos los jugadores que rastrean a este jugador
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncBarrierPacket(playerId, active));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncBarrierPacket(playerId, active, integrity(player)));
     }
 
     @SubscribeEvent
@@ -152,62 +177,59 @@ public class DefensiveBarrierSpell implements Spell {
             return;
         }
 
-        ManaData mana = player.getData(ModAttachments.MANA);
-
-        if (!(player.level() instanceof ServerLevel serverLevel)) {
-            return;
+        float current = integrity(player);
+        if (current <= 0) {
+            setBarrierActive(player, false);
+        } else if (Math.abs(current - LAST_SENT.getOrDefault(playerId, -1f)) >= .002f) {
+            LAST_SENT.put(playerId, current);
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncBarrierPacket(playerId, true, current));
         }
+    }
 
-        // Desviar proyectiles frente al jugador
-        Vec3 look = player.getLookAngle().normalize();
-        Vec3 barrierCenter = player.getEyePosition().add(look.scale(BARRIER_DISTANCE));
-        AABB deflectBox = AABB.ofSize(barrierCenter, 4.4, 4.4, 4.4);
-
-        List<Projectile> projectiles = serverLevel.getEntitiesOfClass(
-                Projectile.class,
-                deflectBox,
-                p -> p.isAlive() && p.getOwner() != player
-        );
-
-        for (Projectile projectile : projectiles) {
-            // Verificar si el proyectil está frente a la barrera
-            Vec3 toProj = projectile.position().subtract(player.getEyePosition());
-            if (look.dot(toProj.normalize()) < 0.2) {
-                continue; // Proyectil viene por detrás
-            }
-
-            // Consumir maná ÚNICAMENTE al bloquear el proyectil
-            if (mana.getCurrentMana() >= PROJECTILE_BLOCK_MANA_COST) {
-                mana.consumeMana(PROJECTILE_BLOCK_MANA_COST);
-                com.frieren.magic.network.ModNetworking.syncManaToPlayer(player);
-
-                // Desviar proyectil hacia afuera
-                Vec3 pushDir = toProj.normalize().add(0, 0.2, 0);
-                double speed = Math.max(1.0, projectile.getDeltaMovement().length() * 1.2);
-                projectile.setDeltaMovement(pushDir.scale(speed));
-                projectile.hasImpulse = true;
-                projectile.hurtMarked = true;
-
-                // Destellos personalizados según el tipo de proyectil + sonido de rebote
-                if (projectile instanceof com.frieren.magic.entity.ZoltraakProjectileEntity zp) {
-                    notifyBarrierSpellHit(serverLevel, player, zp.isRapid() ? "zoltraak_rapid" : "zoltraak_single", pushDir);
-                } else {
-                    notifyBarrierSpellHit(serverLevel, player, "zoltraak_rapid", pushDir);
-                }
-                serverLevel.playSound(null, projectile.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1.2f, 1.4f);
-                serverLevel.playSound(null, projectile.blockPosition(), SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.PLAYERS, 1.0f, 1.6f);
-            } else {
-                // El maná se agotó al recibir el impacto: la barrera se quiebra
-                mana.consumeMana(mana.getCurrentMana());
-                setBarrierActive(player, false);
-                com.frieren.magic.network.ModNetworking.syncManaToPlayer(player);
-
-                serverLevel.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.PLAYERS, 1.5f, 0.8f);
-                serverLevel.playSound(null, player.blockPosition(), SoundEvents.ANVIL_BREAK, SoundSource.PLAYERS, 0.8f, 1.5f);
-                player.displayClientMessage(Component.literal("§c[¡Tu barrera se ha quebrado por falta de maná!]"), true);
-                break;
-            }
+    public static void absorb(ServerLevel level, BarrierPlane.Contact hit, String spell, float cost) {
+        LivingEntity owner = hit.owner();
+        com.frieren.magic.network.ModNetworking.sendSpellVfx(level, "barrier_hit_" + spell,
+                hit.point(), hit.point().subtract(hit.normal()), integrity(owner), 8);
+        if (owner instanceof SpellCasterDummyEntity dummy) {
+            dummy.consumeBarrierMana(cost);
+        } else if (owner instanceof ServerPlayer player) {
+            ManaData mana = player.getData(ModAttachments.MANA);
+            mana.consumeMana(Math.min(cost, mana.getCurrentMana()));
+            if (mana.getCurrentMana() <= .001f) setBarrierActive(player, false);
+            com.frieren.magic.network.ModNetworking.syncManaToPlayer(player);
         }
+    }
+
+    @SubscribeEvent
+    public static void intercept(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof Projectile p) || !(p.level() instanceof ServerLevel level)
+                || !p.isAlive() || p.getDeltaMovement().lengthSqr() < 1e-8 || p instanceof ZoltraakProjectileEntity) return;
+        interceptStep(level, p);
+    }
+
+    public static boolean interceptStep(ServerLevel level, Projectile p) {
+        Vec3 start = p.position(), velocity = p.getDeltaMovement();
+        var hit = BarrierPlane.first(level, p.getOwner(), start, start.add(velocity), 1);
+        if (hit == null) return false;
+        var block = level.clip(new ClipContext(start, hit.point(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        if (block.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return false;
+        var box = p.getBoundingBox().expandTowards(hit.point().subtract(start)).inflate(.4);
+        if (net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(level, p, start, hit.point(), box,
+                e -> e != p.getOwner() && e.canBeHitByProjectile()) != null) return false;
+        boolean rapid = !(p instanceof ZoltraakProjectileEntity z) || z.isRapid();
+        absorb(level, hit, rapid ? "zoltraak_rapid" : "zoltraak_single", PROJECTILE_BLOCK_MANA_COST);
+        level.playSound(null, net.minecraft.core.BlockPos.containing(hit.point()), SoundEvents.SHIELD_BLOCK,
+                SoundSource.PLAYERS, .85f, 1.4f);
+        if (p instanceof ZoltraakProjectileEntity) {
+            p.setPos(hit.point());
+            p.discard();
+        } else {
+            p.setPos(hit.point().add(hit.normal().scale(.02)));
+            p.setDeltaMovement(velocity.subtract(hit.normal().scale(2 * velocity.dot(hit.normal()))));
+            p.hasImpulse = true;
+            p.hurtMarked = true;
+        }
+        return true;
     }
 
     private static boolean isSpellOrBlockableDamage(DamageSource source) {
@@ -324,6 +346,7 @@ public class DefensiveBarrierSpell implements Spell {
 
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        LAST_SENT.remove(event.getEntity().getUUID());
         ACTIVE_BARRIERS.remove(event.getEntity().getUUID());
     }
 

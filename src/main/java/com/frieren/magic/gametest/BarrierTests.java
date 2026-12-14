@@ -1,0 +1,76 @@
+package com.frieren.magic.gametest;
+
+import com.frieren.magic.FrierenMagic;
+import com.frieren.magic.entity.ZoltraakProjectileEntity;
+import com.frieren.magic.registry.ModEntities;
+import com.frieren.magic.spell.BarrierPlane;
+import com.frieren.magic.spell.ZoltraakSpell;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(FrierenMagic.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class BarrierTests {
+    @GameTest(template = "archive_test")
+    public static void hexCoverage(GameTestHelper h) {
+        Vec3 n = new Vec3(.6, 0, .8), x = new Vec3(-.8, 0, .6), y = new Vec3(0, 1, 0);
+        var full = new BarrierPlane(Vec3.ZERO, n, x, y, 1);
+        var depleted = new BarrierPlane(Vec3.ZERO, n, x, y, .2f);
+        int gaps = 0;
+        for (var c : BarrierPlane.CELLS) {
+            Vec3 point = x.scale(c.x()).add(y.scale(c.y()));
+            Vec3 a = point.add(n.scale(4)).add(x);
+            Vec3 b = point.subtract(n.scale(4)).subtract(x);
+            var hit = full.intersect(a,b);
+            h.assertTrue(hit != null && hit.distanceTo(point) < 1e-5, "Missed a visible facet");
+            h.assertTrue(full.intersect(b,a) == null, "Blocked outgoing shot");
+            if (depleted.intersect(a,b) == null) gaps++;
+        }
+        h.assertTrue(gaps > 0 && gaps < BarrierPlane.CELLS.size(), "Integrity ignored");
+        h.assertTrue(full.intersect(n.add(x.scale(3)), x.scale(3).subtract(n)) == null, "Invisible rim");
+        h.assertTrue(full.intersect(x,x.scale(-1)) == null, "Parallel shot");
+        h.succeed();
+    }
+
+    @GameTest(template = "archive_test")
+    public static void stopZoltraak(GameTestHelper h) {
+        var shield = h.spawnWithNoFreeWill(ModEntities.DEFENSIVE_BARRIER_CASTER.get(), 1, 1, 1);
+        // Trace in open air above the test structure’s enclosing blocks.
+        shield.setPos(shield.position().add(0, 12, 0));
+        shield.setYRot(0);
+        shield.setYHeadRot(0);
+        shield.setXRot(0);
+        var plane = BarrierPlane.of(shield, 1);
+        Vec3 n = plane.normal(), point = plane.center();
+        var caster = h.spawnWithNoFreeWill(ModEntities.ZOLTRAAK_LARGE_CASTER.get(), 1, 1, 1);
+        caster.setPos(shield.position().add(n.scale(6)));
+        var eye = caster.getEyePosition();
+        for (double offset : new double[]{1.45, 2.5}) {
+            var path = ZoltraakSpell.beamPath(caster, eye, eye.subtract(n.scale(offset)), n.scale(-1), 8, 1, offset > 2);
+            h.assertTrue(path.shield() != null && path.end().distanceTo(point) < .001, "Beam crossed shield " + path.end() + " block=" + path.block().getType() + " plane=" + plane);
+            h.assertTrue(!path.shield().inFront(shield.position()), "Owner exposed");
+        }
+        Vec3 side = plane.right().scale(3);
+        Vec3 a = eye.add(side), b = shield.getEyePosition().add(side);
+        h.assertTrue(BarrierPlane.first(h.getLevel(), caster, a, b, 1) == null, "Narrow shot hit empty air");
+        var graze = BarrierPlane.first(h.getLevel(), caster, a, b, 1, 1.5);
+        h.assertTrue(graze != null && graze.axisPoint().distanceTo(point.add(side)) < .001
+                && graze.point().distanceTo(point) < 2.8, "Wide shot missed the visible edge or bent its axis");
+        for (boolean rapid : new boolean[]{true, false}) {
+            var bolt = new ZoltraakProjectileEntity(ModEntities.ZOLTRAAK_PROJECTILE.get(), h.getLevel());
+            bolt.setOwner(caster);
+            bolt.setRapid(rapid);
+            bolt.setPos(point.add(n.scale(1.7)));
+            bolt.setDeltaMovement(n.scale(-5));
+            bolt.tick();
+            h.assertTrue(bolt.isRemoved() && bolt.position().distanceTo(point) < .001, "Fast bolt crossed shield");
+        }
+        h.assertTrue(shield.getBarrierIntegrity() < 1, "No mana spent");
+        shield.shatterBarrierFor(20);
+        h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1) == null, "Broken shield blocks");
+        h.succeed();
+    }
+}

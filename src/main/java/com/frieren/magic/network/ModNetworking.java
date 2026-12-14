@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public class ModNetworking {
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("3");
+        PayloadRegistrar registrar = event.registrar("4");
 
         // Paquete de Servidor -> Cliente (Sincronización de Maná)
         registrar.playToClient(
@@ -47,7 +47,7 @@ public class ModNetworking {
                 SyncBarrierPacket.STREAM_CODEC,
                 (packet, context) -> {
                     context.enqueueWork(() -> {
-                        com.frieren.magic.spell.DefensiveBarrierSpell.setClientBarrierActive(packet.playerId(), packet.active());
+                        com.frieren.magic.spell.DefensiveBarrierSpell.setClientBarrierActive(packet.playerId(), packet.active(), packet.integrity());
                     });
                 }
         );
