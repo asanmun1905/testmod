@@ -54,6 +54,12 @@ public class BarrierTests {
         h.assertTrue(gaps > 0 && gaps < BarrierPlane.CELLS.size(), "Integrity ignored");
         h.assertTrue(full.intersect(n.add(x.scale(3)), x.scale(3).subtract(n)) == null, "Invisible rim");
         h.assertTrue(full.intersect(x,x.scale(-1)) == null, "Parallel shot");
+        var center = full.at(Vec3.ZERO);
+        var broken = new BarrierPlane(Vec3.ZERO, n, x, y, 1, center.bit());
+        Vec3 sharedEdge = y.scale(BarrierPlane.HEIGHT / 2);
+        h.assertTrue(broken.intersect(n, n.scale(-1)) == null, "Broken facet still blocks");
+        h.assertTrue(broken.intersect(sharedEdge.add(n), sharedEdge.subtract(n)) != null,
+                "Broken facet hid the intact neighbor's edge");
         h.succeed();
     }
 
@@ -81,6 +87,9 @@ public class BarrierTests {
         var graze = BarrierPlane.first(h.getLevel(), caster, a, b, 1, 1.5);
         h.assertTrue(graze != null && graze.axisPoint().distanceTo(point.add(side)) < .001
                 && graze.point().distanceTo(point) < 2.8, "Wide shot missed the visible edge or bent its axis");
+        Vec3 grazeOffset = graze.point().subtract(point);
+        h.assertTrue(graze.cell().contains(grazeOffset.dot(plane.right()), grazeOffset.dot(plane.up())),
+                "Wide shot reported the wrong facet");
         for (boolean rapid : new boolean[]{true, false}) {
             var bolt = new ZoltraakProjectileEntity(ModEntities.ZOLTRAAK_PROJECTILE.get(), h.getLevel());
             bolt.setOwner(caster);

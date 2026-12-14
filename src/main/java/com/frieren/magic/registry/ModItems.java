@@ -69,6 +69,10 @@ public class ModItems {
             ITEMS.register("archive_mimic_spawn_egg", () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
                     ModEntities.ARCHIVE_MIMIC, 0x263552, 0xE2B565, new Item.Properties()));
 
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> MANA_WREN_SPAWN_EGG =
+            ITEMS.register("mana_wren_spawn_egg", () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    ModEntities.MANA_WREN, 0x537F78, 0xF7D88A, new Item.Properties()));
+
     public static final DeferredItem<com.frieren.magic.item.LunarBookmarkItem> LUNAR_BOOKMARK =
             ITEMS.register("lunar_bookmark", () -> new com.frieren.magic.item.LunarBookmarkItem(
                     new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
@@ -127,6 +131,12 @@ public class ModItems {
 
     public static final DeferredItem<GrimoireItem> GRIMOIRE_SEE_THROUGH = ITEMS.register("grimoire_see_through",
             () -> new GrimoireItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON), "see_through", 150));
+
+    public static final DeferredItem<GrimoireItem> GRIMOIRE_LOST_ACCESSORIES = ITEMS.register("grimoire_lost_accessories",
+            () -> new GrimoireItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON), ModSpells.LOST_ACCESSORIES.getId(), 120));
+
+    public static final DeferredItem<GrimoireItem> GRIMOIRE_STAFF_REPAIR = ITEMS.register("grimoire_staff_repair",
+            () -> new GrimoireItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON), ModSpells.STAFF_REPAIR.getId(), 140));
 
     // === Nuevos Grimorios Canónicos ===
     public static final DeferredItem<GrimoireItem> GRIMOIRE_BRONZE_CLEANSING = ITEMS.register("grimoire_bronze_cleansing",

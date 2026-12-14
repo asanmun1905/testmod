@@ -2,6 +2,7 @@ package com.frieren.magic.client;
 
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.client.model.MimicModel;
+import com.frieren.magic.client.renderer.ManaWrenRenderer;
 import com.frieren.magic.client.renderer.VollzanbelRenderer;
 import com.frieren.magic.client.renderer.ZoltraakRenderer;
 import com.frieren.magic.registry.ModEntities;
@@ -47,6 +48,7 @@ public class FrierenClientModEvents {
                     ThrownItemRenderer::new);
             event.registerBlockEntityRenderer(com.frieren.magic.registry.ModBlocks.ARCHIVE_STORAGE.get(),
                     com.frieren.magic.client.renderer.ArchiveChestRenderer::new);
+            event.registerEntityRenderer(ModEntities.MANA_WREN.get(), ManaWrenRenderer::new);
             event.registerEntityRenderer(ModEntities.MIMIC.get(),
                     com.frieren.magic.client.renderer.MimicRenderer::new);
             event.registerEntityRenderer(ModEntities.ARCHIVE_MIMIC.get(),

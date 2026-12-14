@@ -86,6 +86,8 @@ public class LootInjectionEvents {
     );
 
     private static final List<WeightedEntry> FOLK_MAGIC_GRIMOIRES = List.of(
+            new WeightedEntry(ModItems.GRIMOIRE_LOST_ACCESSORIES, 5),
+            new WeightedEntry(ModItems.GRIMOIRE_STAFF_REPAIR, 5),
             new WeightedEntry(ModItems.GRIMOIRE_FLOWER_BED, 15),
             new WeightedEntry(ModItems.GRIMOIRE_RUST_CLEAN, 15),
             new WeightedEntry(ModItems.GRIMOIRE_BRONZE_CLEANSING, 15),

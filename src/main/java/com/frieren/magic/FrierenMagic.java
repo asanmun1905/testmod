@@ -1,5 +1,6 @@
 package com.frieren.magic;
 
+import com.frieren.magic.entity.ManaWrenEntity;
 import com.frieren.magic.entity.MimicEntity;
 import com.frieren.magic.registry.ModAttachments;
 import com.frieren.magic.registry.ModBlocks;
@@ -8,6 +9,7 @@ import com.frieren.magic.registry.ModEntities;
 import com.frieren.magic.registry.ModItems;
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.IEventBus;
@@ -58,6 +60,7 @@ public class FrierenMagic {
     }
 
     private static void registerEntityAttributes(EntityAttributeCreationEvent event) {
+        event.put(ModEntities.MANA_WREN.get(), ManaWrenEntity.createAttributes().build());
         event.put(ModEntities.MIMIC.get(), MimicEntity.createAttributes().build());
         event.put(ModEntities.ARCHIVE_MIMIC.get(), MimicEntity.createAttributes().build());
         event.put(ModEntities.ZOLTRAAK_SINGLE_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
@@ -68,6 +71,13 @@ public class FrierenMagic {
     }
 
     private static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
+        event.register(
+                ModEntities.MANA_WREN.get(),
+                SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Animal::checkAnimalSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE
+        );
         event.register(
                 ModEntities.MIMIC.get(),
                 SpawnPlacementTypes.ON_GROUND,

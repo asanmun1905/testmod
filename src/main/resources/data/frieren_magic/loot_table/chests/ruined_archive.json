@@ -1,0 +1,39 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:lunar_bookmark"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_lost_accessories",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_staff_repair",
+          "weight": 3
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_see_through",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_bronze_cleansing",
+          "weight": 2
+        }
+      ]
+    }
+  ]
+}

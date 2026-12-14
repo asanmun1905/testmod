@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:jigsaw",
+  "biomes": "#frieren_magic:has_structure/ruined_archive",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none",
+  "start_pool": "frieren_magic:ruined_archive/start",
+  "size": 1,
+  "start_height": {
+    "absolute": -5
+  },
+  "project_start_to_heightmap": "WORLD_SURFACE_WG",
+  "use_expansion_hack": false,
+  "max_distance_from_center": 32,
+  "liquid_settings": "ignore_waterlogging"
+}

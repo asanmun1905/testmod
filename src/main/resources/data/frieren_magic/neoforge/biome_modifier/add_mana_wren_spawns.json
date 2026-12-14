@@ -1,0 +1,10 @@
+{
+  "type": "neoforge:add_spawns",
+  "biomes": "#frieren_magic:mana_wren_habitat",
+  "spawners": {
+    "type": "frieren_magic:mana_wren",
+    "weight": 6,
+    "minCount": 1,
+    "maxCount": 2
+  }
+}

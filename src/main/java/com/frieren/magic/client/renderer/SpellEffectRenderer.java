@@ -461,7 +461,8 @@ public class SpellEffectRenderer {
                 Vec3 front = advancing(start, end, ageTicks(caster, 0), BeamTiming.FIRE);
                 boolean hasImpact = (hasBlockHit || end.distanceToSqr(reach) > 0.05) && front.distanceToSqr(end) < .001;
                 end = front;
-                Vec3 impactNormal = hasBlockHit ? Vec3.atLowerCornerOf(hit.getDirection().getNormal()) : look.scale(-1.0);
+                Vec3 impactNormal = hasBlockHit && end.distanceToSqr(hit.getLocation()) < .01
+                        ? Vec3.atLowerCornerOf(hit.getDirection().getNormal()) : look.scale(-1.0);
                 float pulseWave = (float) (0.5 + 0.5 * Math.sin((caster.tickCount / 20.0) * Math.PI * 2.0 * pulseFreq));
                 VollzanbelFireParticles.spawnForCone(caster.getUUID(), start, look, end, hasImpact, impactNormal, pulseWave);
             }
@@ -1378,7 +1379,7 @@ public class SpellEffectRenderer {
             drawVollzanbelConeMesh(consumer, poseStack.last().pose(), fx.start, look, right, right.cross(look),
                     axis.length() * Math.min(1, t / BeamTiming.BURST_TICKS), focusRadius, (float)tanHalfAngle,
                     t / 20, pulseFreq, pulseScale, glowPass ? 225 : 20, 110, glowPass ? 210 : 145,
-                    (int)(235 * Math.min(1, (fx.durationTicks - t) / 4)));
+                    (int)(235 * Mth.clamp((fx.durationTicks - t) / 4, 0, 1)));
             poseStack.popPose();
         }
         bufferSource.endBatch(renderType);
@@ -2006,6 +2007,18 @@ public class SpellEffectRenderer {
                 case "zoltraak_large" -> renderZoltraakLargeVfx(consumer, mat, vfx, progress, fade, additive);
                 case "zoltraak_large_sparks" -> renderZoltraakLargeImpactSparks(consumer, mat, vfx, progress, fade, additive);
                 case "textile_cleansing" -> renderCleansingSpiral(consumer, mat, vfx, progress, fade, additive);
+                case "lost_accessories" -> {
+                    if (additive && com.frieren.magic.client.FrierenShaders.spellMaterial() == null) {
+                        drawRibbonSegment3D(consumer, mat, vfx.end, vfx.end.add(0, 2.8, 0),
+                                0.08f, 134, 255, 231, (int) (210 * fade));
+                        drawRibbonSegment3D(consumer, mat, vfx.start.lerp(vfx.end, 0.09), vfx.end,
+                                0.025f, 134, 255, 231, (int) (90 * fade));
+                    }
+                }
+                case "staff_repair" -> {
+                    if (com.frieren.magic.client.FrierenShaders.spellMaterial() == null)
+                        renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 255, 183, 92, additive);
+                }
                 case "zoltraak_single_impact", "zoltraak_rapid_impact" -> renderZoltraakImpact(consumer, mat, vfx, progress, fade, additive);
                 case "vollzanbel_impact" -> renderVollzanbelImpact(consumer, mat, vfx, progress, fade, additive);
                 case "reelseiden", "waldgose", "sorganeil", "black_hole",

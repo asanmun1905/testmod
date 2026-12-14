@@ -2,6 +2,7 @@ package com.frieren.magic.registry;
 
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.entity.ClothesDissolvingPotionEntity;
+import com.frieren.magic.entity.ManaWrenEntity;
 import com.frieren.magic.entity.MimicEntity;
 import com.frieren.magic.entity.SpellCasterDummyEntity;
 import com.frieren.magic.entity.VollzanbelProjectileEntity;
@@ -39,6 +40,13 @@ public class ModEntities {
                             .clientTrackingRange(64)
                             .updateInterval(10)
                             .build("clothes_dissolving_potion_projectile"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<ManaWrenEntity>> MANA_WREN =
+            ENTITIES.register("mana_wren", () ->
+                    EntityType.Builder.of(ManaWrenEntity::new, MobCategory.CREATURE)
+                            .sized(0.45f, 0.65f)
+                            .clientTrackingRange(8)
+                            .build("frieren_magic:mana_wren"));
 
     public static final DeferredHolder<EntityType<?>, EntityType<MimicEntity>> MIMIC =
             ENTITIES.register("mimic", () ->

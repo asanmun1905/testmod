@@ -284,12 +284,13 @@ public class ZoltraakSpell implements Spell {
                 BeamArrival.schedule(player, () -> {
                     var contact = BarrierPlane.first(sl, player, start, end.add(look.scale(.01)), 1, hitRadius);
                     if (contact != null) DefensiveBarrierSpell.absorb(sl, contact, "zoltraak_large", damage * .2f);
-                    AABB beamBox = new AABB(start, end).inflate(hitRadius + 0.5);
+                    Vec3 impactEnd = contact == null ? end : contact.axisPoint();
+                    AABB beamBox = new AABB(start, impactEnd).inflate(hitRadius + 0.5);
                     List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, beamBox,
                             e -> e != player && e.isAlive()
                                 && (contact == null || contact.inFront(e.getBoundingBox().getCenter()))
-                                && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
-                                && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
+                                && e.getBoundingBox().getCenter().subtract(impactEnd).dot(look) <= 0
+                                && distanceToSegment(e.getBoundingBox().getCenter(), start, impactEnd) <= hitRadius);
                     for (LivingEntity target : targets) {
                         com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, sl.damageSources().magic(), damage);
                         target.invulnerableTime = 0;
@@ -299,7 +300,9 @@ public class ZoltraakSpell implements Spell {
                             target.hurtMarked = true;
                         }
                     }
-                    if (contact == null) ModNetworking.sendSpellVfx(sl, "zoltraak_large_sparks", end, end, 1.8f, 10);
+                    if (contact == null && path.shield() == null) {
+                        ModNetworking.sendSpellVfx(sl, "zoltraak_large_sparks", end, end, 1.8f, 10);
+                    }
                 });
             }
             level.playSound(null, player.getX(), player.getY(), player.getZ(),

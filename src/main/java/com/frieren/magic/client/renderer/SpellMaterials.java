@@ -94,6 +94,28 @@ final class SpellMaterials {
                             i%3==0 ? 0xffb6d2 : i%3==1 ? 0xb5abff : 0xffe6a9,fade);
                 }
             }
+            case "lost_accessories" -> {
+                Vec3 column = end.add(0, 1.45, 0);
+                quad(column, side(camera.subtract(column).normalize()).scale(0.25), UP.scale(1.4),
+                        SHAFT, 0x86ffe7, 0.66 * fade);
+                spark(end.add(0, 0.38 + 0.14 * wave, 0), STAR, 0.44, t * 4, GOLD, fade);
+                for (int i = 0; i < 6; i++) {
+                    double progress = (t * 1.7 + i / 6.0) % 1;
+                    Vec3 point = p.lerp(end, 0.09 + progress * 0.91);
+                    spark(point, STAR, 0.11 + 0.1 * progress, t * 7, 0x86ffe7, 0.68 * fade);
+                }
+            }
+            case "staff_repair" -> {
+                for (int i = 0; i < 10; i++) {
+                    double angle = i * Math.PI / 5 + t * 6;
+                    double d = radius * (1 - t);
+                    Vec3 offset = new Vec3(d * Math.cos(angle), (i % 2 == 0 ? 1 : -1) * d * 0.43,
+                            d * Math.sin(angle));
+                    streak(p.add(offset), p.add(offset.scale(0.78)), 0.04, GOLD, fade);
+                    spark(p.add(offset), STAR, 0.13, angle, i % 2 == 0 ? GOLD : 0xffa458, fade);
+                }
+                spark(p, STAR, 0.28 * wave, t, 0xffead1, fade);
+            }
             case "goldenherz", "himmelsnacht" -> {
                 boolean sacred = id.equals("himmelsnacht");
                 for (int i=0; i<n; i++) {

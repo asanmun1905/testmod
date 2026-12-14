@@ -68,17 +68,14 @@ public class DefensiveBarrierSpell implements Spell {
         finally { tracedSource = prior; tracedTarget = previous; }
     }
 
-    private static void strain(LivingEntity e, Vec3 point, float cost) {
-        var cell = BarrierPlane.of(e, 1).at(point);
-        if (cell == null) return;
+    private static boolean strain(LivingEntity e, BarrierPlane.Cell cell, float cost) {
         Wear w = WEAR.computeIfAbsent(e, key -> new Wear());
+        if ((w.holes & cell.bit()) != 0) return false;
         w.stress[cell.index()] += cost;
-        if (w.stress[cell.index()] < 18f) return;
+        if (w.stress[cell.index()] < 18f) return false;
         w.holes |= cell.bit();
         if (e instanceof SpellCasterDummyEntity d) d.setHoles(w.holes);
-        else if (e instanceof ServerPlayer player)
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                    new SyncBarrierPacket(player.getUUID(), true, integrity(player), w.holes));
+        return true;
     }
 
     private static final float FRONTAL_DAMAGE_MULTIPLIER = 0.04f; // Reduce un 96% el daño entrante cuando está intacta
@@ -235,7 +232,8 @@ public class DefensiveBarrierSpell implements Spell {
 
     public static void absorb(ServerLevel level, BarrierPlane.Contact hit, String spell, float cost) {
         LivingEntity owner = hit.owner();
-        strain(owner, hit.point(), cost);
+        if (!BarrierPlane.active(owner)) return;
+        boolean opened = strain(owner, hit.cell(), cost);
         com.frieren.magic.network.ModNetworking.sendSpellVfx(level, "barrier_hit_" + spell,
                 hit.point(), hit.point().subtract(hit.normal()), integrity(owner), 8);
         if (owner instanceof SpellCasterDummyEntity dummy) {
@@ -243,7 +241,14 @@ public class DefensiveBarrierSpell implements Spell {
         } else if (owner instanceof ServerPlayer player) {
             ManaData mana = player.getData(ModAttachments.MANA);
             mana.consumeMana(Math.min(cost, mana.getCurrentMana()));
-            if (mana.getCurrentMana() <= .001f) setBarrierActive(player, false);
+            if (mana.getCurrentMana() <= .001f) {
+                setBarrierActive(player, false);
+            } else if (opened) {
+                float current = integrity(player);
+                LAST_SENT.put(player.getUUID(), current);
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                        new SyncBarrierPacket(player.getUUID(), true, current, broken(player)));
+            }
             com.frieren.magic.network.ModNetworking.syncManaToPlayer(player);
         }
     }
@@ -397,6 +402,7 @@ public class DefensiveBarrierSpell implements Spell {
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         LAST_SENT.remove(event.getEntity().getUUID());
         ACTIVE_BARRIERS.remove(event.getEntity().getUUID());
+        resetCells(event.getEntity());
     }
 
     private static void spawnHexagonBarrierParticles(ServerLevel serverLevel, ServerPlayer player, boolean burst) {

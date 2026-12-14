@@ -73,8 +73,7 @@ public class JudradjimSpell implements Spell {
                             && (shield == null || shield.inFront(e.getBoundingBox().getCenter()))
                             && e.position().subtract(targetPos).dot(look) <= 0 && isNearSegment(e.position(), staffTip, targetPos, 2.6));
             for (LivingEntity target : beamTargets) {
-                DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, "judradjim", look);
-                com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().lightningBolt(), 9.0f);
+                DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().lightningBolt(), 9.0f);
                 target.invulnerableTime = 0;
             }
 

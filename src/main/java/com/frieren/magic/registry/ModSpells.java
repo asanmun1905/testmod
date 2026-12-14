@@ -27,6 +27,8 @@ public class ModSpells {
     public static final Spell FLOWER_BED = register(new FlowerBedSpell());
     public static final Spell RUST_CLEAN = register(new RustCleanSpell());
     public static final Spell SEE_THROUGH = register(new SeeThroughSpell());
+    public static final Spell LOST_ACCESSORIES = register(new LostAccessoriesSpell());
+    public static final Spell STAFF_REPAIR = register(new StaffRepairSpell());
 
     // Magia Canónica Avanzada - Nuevos Hechizos
     public static final Spell BRONZE_CLEANSING = register(new BronzeCleansingSpell());

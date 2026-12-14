@@ -1,0 +1,40 @@
+{
+  "display": {
+    "icon": {
+      "id": "frieren_magic:grimoire_lost_accessories"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.journey.field_books.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.journey.field_books.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "lost_accessories": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "frieren_magic:grimoire_lost_accessories"
+          }
+        ]
+      }
+    },
+    "staff_repair": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "frieren_magic:grimoire_staff_repair"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "frieren_magic:journey/ruined_archive"
+}

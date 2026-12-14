@@ -17,6 +17,10 @@ public final class FrierenJourney {
         }
     }
 
+    public static void onWrenPulse(ServerPlayer player) {
+        award(player, id("journey/wren"), "mana_pulse");
+    }
+
     public static void onStudyCompleted(ServerPlayer player) {
         award(player, STUDY, "study_spell");
     }

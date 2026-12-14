@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
@@ -25,12 +26,21 @@ public final class BeamArrival {
     @SubscribeEvent
     public static void tick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level) || QUEUE.isEmpty()) return;
-        for (int i = QUEUE.size() - 1; i >= 0; --i) {
-            var p = QUEUE.get(i);
-            if (p.level != level || level.getGameTime() < p.due) continue;
-            QUEUE.remove(i);
-            if (p.caster.isAlive() && p.caster.level() == level) p.impact.run();
+        List<Pending> arriving = new ArrayList<>();
+        QUEUE.removeIf(pending -> {
+            if (pending.level() != level || level.getGameTime() < pending.due()) return false;
+            arriving.add(pending);
+            return true;
+        });
+        for (Pending pending : arriving) {
+            ServerPlayer caster = pending.caster();
+            if (caster.isAlive() && caster.level() == level) pending.impact().run();
         }
+    }
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        QUEUE.removeIf(pending -> pending.caster() == event.getEntity());
     }
 
     @SubscribeEvent

@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "frieren_magic:lunar_bookmark"
+    },
+    "title": {
+      "translate": "advancement.frieren_magic.journey.ruined_archive.title"
+    },
+    "description": {
+      "translate": "advancement.frieren_magic.journey.ruined_archive.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "open_archive": {
+      "trigger": "minecraft:player_generates_container_loot",
+      "conditions": {
+        "loot_table": "frieren_magic:chests/ruined_archive"
+      }
+    }
+  },
+  "parent": "frieren_magic:journey/wayfarer_camp"
+}

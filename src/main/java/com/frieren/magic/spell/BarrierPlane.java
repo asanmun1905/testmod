@@ -24,7 +24,7 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
     public Cell at(Vec3 point) {
         Vec3 local = point.subtract(center);
         double x = local.dot(right), y = local.dot(up);
-        for (Cell cell : CELLS) if (presence(cell) > .08f && cell.contains(x,y)) return cell;
+        for (Cell cell : CELLS) if (presence(cell) > .08f && cell.contains(x, y)) return cell;
         return null;
     }
 
@@ -75,27 +75,31 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
     }
 
     public Vec3 intersect(Vec3 start, Vec3 end) {
-        return intersection(start, end, 0);
+        Intersection hit = intersection(start, end, 0);
+        return hit == null ? null : hit.point();
     }
 
-    private Vec3 intersection(Vec3 start, Vec3 end, double radius) {
+    private record Intersection(Vec3 point, Vec3 axisPoint, Cell cell) {}
+
+    private Intersection intersection(Vec3 start, Vec3 end, double radius) {
         double a = start.subtract(center).dot(normal);
         double b = end.subtract(center).dot(normal);
         if (a < 0 || b > 0 || a - b < 1e-8) return null;
         Vec3 point = start.lerp(end, a / (a - b));
         Vec3 local = point.subtract(center);
         double x = local.dot(right), y = local.dot(up);
+        boolean crossesBrokenCell = false;
         for (Cell cell : CELLS) {
             if (cell.contains(x, y)) {
-                if (presence(cell) > .08f) return point;
-                if ((broken & cell.bit()) != 0) return null;
+                if (presence(cell) > .08f) return new Intersection(point, point, cell);
+                crossesBrokenCell |= (broken & cell.bit()) != 0;
             }
         }
         // Large has a finite footprint. Project hexagon edges perpendicular to the
         // beam, then find the closest point on an intact edge in that projection.
-        if (radius <= 0) return null;
+        if (crossesBrokenCell || radius <= 0) return null;
         Vec3 axis = end.subtract(start).normalize();
-        Vec3 best = null;
+        Intersection best = null;
         double bestSq = radius * radius;
         if (local.cross(axis).lengthSqr() > (radius + 3) * (radius + 3)) return null;
         for (Cell cell : CELLS) {
@@ -113,7 +117,7 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
                     Vec3 candidate = prev.lerp(next, t);
                     if (candidate.subtract(start).dot(axis) >= 0 && candidate.subtract(end).dot(axis) <= 0) {
                         bestSq = sq;
-                        best = candidate;
+                        best = new Intersection(candidate, point, cell);
                     }
                 }
                 prev = next;
@@ -122,7 +126,7 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
         return best;
     }
 
-    public record Contact(LivingEntity owner, Vec3 point, Vec3 normal, Vec3 axisPoint) {
+    public record Contact(LivingEntity owner, Vec3 point, Vec3 normal, Vec3 axisPoint, Cell cell) {
         public boolean inFront(Vec3 p) {
             return p.subtract(point).dot(normal) > 0;
         }
@@ -137,12 +141,10 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(5 + radius),
                 e -> e != caster && active(e))) {
             var plane = of(e, tick);
-            Vec3 p = plane.intersection(start, end, radius);
-            if (p == null) continue;
-            double a = start.subtract(plane.center).dot(plane.normal);
-            Vec3 axisPoint = start.lerp(end, a / start.subtract(end).dot(plane.normal));
-            if (best == null || start.distanceToSqr(axisPoint) < start.distanceToSqr(best.axisPoint)) {
-                best = new Contact(e, p, plane.normal, axisPoint);
+            Intersection hit = plane.intersection(start, end, radius);
+            if (hit == null) continue;
+            if (best == null || start.distanceToSqr(hit.axisPoint()) < start.distanceToSqr(best.axisPoint())) {
+                best = new Contact(e, hit.point(), plane.normal(), hit.axisPoint(), hit.cell());
             }
         }
         return best;

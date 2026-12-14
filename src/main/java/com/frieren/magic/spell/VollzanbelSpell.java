@@ -112,9 +112,8 @@ public class VollzanbelSpell implements Spell {
                         return perpDist <= allowedR;
                     });
             for (LivingEntity target : targets) {
-                DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, "vollzanbel", look);
                 target.setRemainingFireTicks(160);
-                com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().inFire(), pulsedDmg);
+                DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().inFire(), pulsedDmg);
                 target.invulnerableTime = 0;
             }
             if (arrived && shield != null) DefensiveBarrierSpell.absorb(serverLevel, shield, "vollzanbel", 1.5f);

@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "frieren_magic:ruined_archive",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 73143267,
+    "spacing": 36,
+    "separation": 13
+  }
+}

@@ -26,6 +26,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.LUNAR_BOOKMARK.get());
                         output.accept(ModItems.MIMIC_SPAWN_EGG.get());
                         output.accept(ModItems.ARCHIVE_MIMIC_SPAWN_EGG.get());
+                        output.accept(ModItems.MANA_WREN_SPAWN_EGG.get());
                         output.accept(ModItems.ARCHIVE_CHEST.get());
                         output.accept(ModItems.ZOLTRAAK_SINGLE_CASTER_SPAWN_EGG.get());
                         output.accept(ModItems.ZOLTRAAK_RAPID_CASTER_SPAWN_EGG.get());
@@ -54,6 +55,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.GRIMOIRE_TEXTILE_CLEANSING.get());
                         output.accept(ModItems.GRIMOIRE_RUST_CLEAN.get());
                         output.accept(ModItems.GRIMOIRE_SEE_THROUGH.get());
+                        output.accept(ModItems.GRIMOIRE_LOST_ACCESSORIES.get());
+                        output.accept(ModItems.GRIMOIRE_STAFF_REPAIR.get());
                         // Nuevos grimorios canónicos
                         output.accept(ModItems.GRIMOIRE_BRONZE_CLEANSING.get());
                         output.accept(ModItems.GRIMOIRE_MIMIC_DETECTION.get());
