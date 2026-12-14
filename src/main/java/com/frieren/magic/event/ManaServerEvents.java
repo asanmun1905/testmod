@@ -114,6 +114,17 @@ public class ManaServerEvents {
     }
 
     @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            var profile = player.getData(ModAttachments.PROFILE);
+            applyRaceAttributes(player, profile);
+            player.getData(ModAttachments.MANA).setMaxMana(profile.calculateMaxMana());
+            com.frieren.magic.network.ModNetworking.syncManaToPlayer(player);
+            com.frieren.magic.network.ModNetworking.syncProfileToPlayer(player);
+        }
+    }
+
+    @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             var session = player.getData(ModAttachments.MAGIC_SESSION);

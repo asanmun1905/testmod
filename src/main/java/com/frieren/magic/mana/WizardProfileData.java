@@ -114,19 +114,12 @@ public class WizardProfileData {
             data.race = Race.HUMAN;
         }
         data.hasChosenRace = hasChosenRace;
-        data.totalMagicXp = totalXp;
-        data.unlockedSpells.clear();
+        data.totalMagicXp = Math.max(0, totalXp);
+        // Zoltraak is always known, even in legacy saves.
         data.unlockedSpells.addAll(spells);
         data.equippedSpells.clear();
-        for (String eq : equipped) {
-            // Filtrar habilidades innatas de ranuras ordinarias
-            if (!"defensive_barrier".equals(eq) && !"flight".equals(eq) && !data.equippedSpells.contains(eq)) {
-                data.equippedSpells.add(eq);
-            }
-        }
-        if (data.equippedSpells.isEmpty()) {
-            data.equippedSpells.add("zoltraak");
-        }
+        for (String id : equipped) data.equipSpell(id);
+        if (data.equippedSpells.isEmpty()) data.equipSpell("zoltraak");
         data.spellMasteryXp.clear();
         data.spellMasteryXp.putAll(mastery);
         data.spellActiveVariant.clear();
@@ -145,6 +138,11 @@ public class WizardProfileData {
     public int getTotalMagicXp() { return totalMagicXp; }
     public void setTotalMagicXp(int totalMagicXp) {
         this.totalMagicXp = Math.max(0, totalMagicXp);
+        int limit = getMaxSpellSlots();
+        if (equippedSpells.size() > limit) {
+            equippedSpells.subList(limit, equippedSpells.size()).clear();
+            if (!equippedSpells.contains(selectedSpell)) selectedSpell = equippedSpells.getFirst();
+        }
         checkRankUnlocks();
     }
 
@@ -169,6 +167,7 @@ public class WizardProfileData {
         this.spellMasteryXp.put("zoltraak", 0);
         this.spellActiveVariant.put("zoltraak", 0);
         this.selectedSpell = "zoltraak";
+        checkRankUnlocks();
     }
 
     public MageRank getRank() {
@@ -199,12 +198,23 @@ public class WizardProfileData {
         unlockedSpells.add(spellId);
         spellMasteryXp.putIfAbsent(spellId, 0);
         spellActiveVariant.putIfAbsent(spellId, 0);
-        // La magia defensiva y el vuelo son habilidades innatas que no ocupan ranura de hechizo
-        if (!"defensive_barrier".equals(spellId) && !"flight".equals(spellId)) {
-            if (equippedSpells.size() < getMaxSpellSlots() && !equippedSpells.contains(spellId)) {
-                equippedSpells.add(spellId);
-            }
-        }
+        equipSpell(spellId);
+    }
+
+    private boolean canEquip(String id) {
+        return unlockedSpells.contains(id) && !"defensive_barrier".equals(id) && !"flight".equals(id);
+    }
+
+    /** Keep the active slot and reject stale clicks after a selection change. */
+    public boolean swapSelected(String expected, String replacement) {
+        if (!selectedSpell.equals(expected) || expected.equals(replacement) || !canEquip(replacement)) return false;
+        int slot = equippedSpells.indexOf(expected);
+        if (slot < 0) return false;
+        int other = equippedSpells.indexOf(replacement);
+        if (other >= 0) Collections.swap(equippedSpells, slot, other);
+        else equippedSpells.set(slot, replacement);
+        selectedSpell = replacement;
+        return true;
     }
 
     public boolean completeGrimoireStudy(String spellId) {
@@ -215,7 +225,7 @@ public class WizardProfileData {
     }
 
     public boolean equipSpell(String spellId) {
-        if (!unlockedSpells.contains(spellId) || "defensive_barrier".equals(spellId) || "flight".equals(spellId)) return false;
+        if (!canEquip(spellId)) return false;
         if (equippedSpells.contains(spellId)) return true;
         if (equippedSpells.size() >= getMaxSpellSlots()) return false;
         equippedSpells.add(spellId);
@@ -232,7 +242,7 @@ public class WizardProfileData {
     }
 
     public List<String> getUnlockedSpellsList() {
-        return new ArrayList<>(unlockedSpells);
+        return unlockedSpells.stream().sorted().toList();
     }
 
     public List<String> getEquippedSpells() {
@@ -244,16 +254,23 @@ public class WizardProfileData {
     }
 
     public int getSpellMasteryLevel(String spellId) {
-        int xp = getSpellXp(spellId);
-        if (xp >= 1000) return 3; // Nivel Maestro (ej. Zoltraak Gigante / Domo 360°)
-        if (xp >= 300) return 2;  // Nivel Adepto (ej. Ráfaga Rápida de Fern)
+        return masteryLevel(getSpellXp(spellId));
+    }
+
+    public static final int ADEPT_XP = 300;
+    public static final int MASTER_XP = 1000;
+
+    public static int masteryLevel(int xp) {
+        if (xp >= MASTER_XP) return 3; // Nivel Maestro (ej. Zoltraak Gigante / Domo 360°)
+        if (xp >= ADEPT_XP) return 2;  // Nivel Adepto (ej. Ráfaga Rápida de Fern)
         return 1;                // Nivel Básico
     }
 
     public void addSpellXp(String spellId, int xpGained) {
+        if (xpGained <= 0) return;
         int current = spellMasteryXp.getOrDefault(spellId, 0);
-        spellMasteryXp.put(spellId, current + xpGained);
-        this.totalMagicXp += xpGained;
+        spellMasteryXp.put(spellId, Math.min(Integer.MAX_VALUE - xpGained, current) + xpGained);
+        this.totalMagicXp = Math.min(Integer.MAX_VALUE - xpGained, totalMagicXp) + xpGained;
         checkRankUnlocks();
     }
 

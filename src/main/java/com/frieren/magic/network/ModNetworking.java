@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public class ModNetworking {
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
 
         // Paquete de Servidor -> Cliente (Sincronización de Maná)
         registrar.playToClient(
@@ -35,7 +35,7 @@ public class ModNetworking {
                 (packet, context) -> {
                     context.enqueueWork(() -> {
                         com.frieren.magic.client.ClientWizardData.update(
-                                packet.race(), packet.totalXp(), packet.rank(), packet.unlockedSpells(), packet.equippedSpells(), packet.selectedSpell(), packet.maxSlots()
+                                packet.race(), packet.totalXp(), packet.rank(), packet.unlockedSpells(), packet.equippedSpells(), packet.selectedSpell(), packet.maxSlots(), packet.masteryXp()
                         );
                     });
                 }
@@ -283,7 +283,9 @@ public class ModNetworking {
                     context.enqueueWork(() -> {
                         if (context.player() instanceof ServerPlayer serverPlayer) {
                             var profile = serverPlayer.getData(ModAttachments.PROFILE);
-                            if (packet.equip()) {
+                            if (!packet.replaceSelected().isEmpty()) {
+                                if (packet.equip()) profile.swapSelected(packet.replaceSelected(), packet.spellId());
+                            } else if (packet.equip()) {
                                 profile.equipSpell(packet.spellId());
                             } else {
                                 profile.unequipSpell(packet.spellId());
@@ -340,14 +342,16 @@ public class ModNetworking {
     public static void syncProfileToPlayer(ServerPlayer player) {
         var profile = player.getData(ModAttachments.PROFILE);
         com.frieren.magic.event.FrierenJourney.onProfileSynced(player, profile);
+        var known = profile.getUnlockedSpellsList();
         PacketDistributor.sendToPlayer(player, new SyncProfilePacket(
                 profile.getRace().getDisplayName(),
                 profile.getTotalMagicXp(),
                 profile.getRank().getTitle(),
-                profile.getUnlockedSpellsList(),
+                known,
                 profile.getEquippedSpells(),
                 profile.getSelectedSpell(),
-                profile.getMaxSpellSlots()
+                profile.getMaxSpellSlots(),
+                known.stream().map(profile::getSpellXp).toList()
         ));
     }
 

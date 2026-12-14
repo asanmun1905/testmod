@@ -1,6 +1,10 @@
 package com.frieren.magic.gametest;
 
 import com.frieren.magic.FrierenMagic;
+import com.frieren.magic.network.EquipSpellPacket;
+import com.frieren.magic.network.SyncProfilePacket;
+import io.netty.buffer.Unpooled;
+import java.util.List;
 import com.frieren.magic.item.GrimoireItem;
 import com.frieren.magic.registry.ModEntities;
 import com.frieren.magic.registry.ModItems;
@@ -42,6 +46,24 @@ public class ArchiveTests {
             helper.assertTrue(GrimoireItem.hasBookmark(player, hand), "Bookmark not detected");
             player.setItemInHand(other, net.minecraft.world.item.ItemStack.EMPTY);
             helper.assertTrue(!GrimoireItem.hasBookmark(player, hand), "Missing bookmark gave a bonus");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "archive_test")
+    public static void spellPackets(GameTestHelper helper) {
+        var profile = new SyncProfilePacket("Humano", 1200, "Mago", List.of("doom", "zoltraak"),
+                List.of("zoltraak", "doom"), "zoltraak", 6, List.of(200, 1000));
+        var swap = new EquipSpellPacket("doom", true, "zoltraak");
+        var buffer = Unpooled.buffer();
+        try {
+            SyncProfilePacket.STREAM_CODEC.encode(buffer, profile);
+            EquipSpellPacket.STREAM_CODEC.encode(buffer, swap);
+            helper.assertTrue(profile.equals(SyncProfilePacket.STREAM_CODEC.decode(buffer)), "Lost mastery data");
+            helper.assertTrue(swap.equals(EquipSpellPacket.STREAM_CODEC.decode(buffer)), "Lost slot selection");
+            helper.assertTrue(!buffer.isReadable(), "Trailing packet bytes");
+        } finally {
+            buffer.release();
         }
         helper.succeed();
     }

@@ -39,6 +39,7 @@ public class WizardMenuScreen extends Screen {
     private List<String> available = List.of();
     private String selected;
     private int maxSlots;
+    private int totalXp;
     private StaffItem staff;
     private Race race;
 
@@ -59,9 +60,11 @@ public class WizardMenuScreen extends Screen {
         unlocked = List.copyOf(ClientWizardData.getUnlockedSpells());
         available = unlocked.stream()
                 .filter(id -> !"defensive_barrier".equals(id) && !"flight".equals(id) && !equipped.contains(id))
+                .sorted(java.util.Comparator.comparing(id -> FrierenUi.spellName(id).getString(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
         selected = ClientWizardData.getSelectedSpell();
         maxSlots = ClientWizardData.getMaxSlots();
+        totalXp = ClientWizardData.getTotalXp();
         staff = currentStaff();
         race = currentRace();
         equippedOffset = Math.min(equippedOffset, maxOffset(slotCount()));
@@ -97,12 +100,16 @@ public class WizardMenuScreen extends Screen {
         var row = addButton(x, y, columnWidth - (removable ? 20 : 0), 16, name,
                 id.equals(selected) ? FrierenButton.Style.SELECTED : FrierenButton.Style.ROW,
                 badge, "Seleccionar " + name.getString(), button -> {
+                    if (hasShiftDown()) {
+                        if (!id.equals(selected)) swapWithSelected(id);
+                        return;
+                    }
                     ClientWizardData.setSelectedSpell(id);
                     PacketDistributor.sendToServer(new SelectSpellPacket(id));
                     rebuildWidgets();
                 });
         row.setSpellIcon(id);
-        row.setTooltip(spellTooltip(id, "Clic para seleccionar"));
+        row.setTooltip(spellTooltip(id, id.equals(selected) ? "Ranura seleccionada" : "Clic para seleccionar\nMayús + clic para intercambiar"));
         if (removable) {
             addButton(x + columnWidth - 16, y, 16, 16, Component.literal("−"),
                     FrierenButton.Style.CONTROL, "", "Quitar " + name.getString(),
@@ -110,15 +117,23 @@ public class WizardMenuScreen extends Screen {
         }
     }
 
+    private void swapWithSelected(String id) {
+        PacketDistributor.sendToServer(new EquipSpellPacket(id, true, selected));
+    }
+
     private void addAvailableRow(String id, int x, int y) {
         boolean hasRoom = equipped.size() < maxSlots;
         var name = FrierenUi.spellName(id);
         var button = addButton(x, y, columnWidth, 16, name, FrierenButton.Style.ROW,
-                hasRoom ? "+" : "", hasRoom ? "Equipar " + name.getString() : "No hay ranuras libres",
-                b -> PacketDistributor.sendToServer(new EquipSpellPacket(id, true)));
+                hasRoom ? "+" : "⇄", hasRoom ? "Equipar " + name.getString() : "Sustituir con Mayús + clic",
+                b -> {
+                    if (hasShiftDown()) swapWithSelected(id);
+                    else if (hasRoom) PacketDistributor.sendToServer(new EquipSpellPacket(id, true));
+                });
         button.setSpellIcon(id);
-        button.active = hasRoom;
-        button.setTooltip(spellTooltip(id, hasRoom ? "Clic para equipar" : "No hay ranuras libres"));
+        String target = FrierenUi.spellName(selected).getString();
+        button.setTooltip(spellTooltip(id, (hasRoom ? "Clic para equipar" : "Ranuras completas")
+                + "\nMayús + clic para sustituir " + target));
     }
 
     private StaffItem currentStaff() {
@@ -165,7 +180,7 @@ public class WizardMenuScreen extends Screen {
                     ? player.getMainHandItem() : player.getOffhandItem();
             staffInfo = held.getHoverName().getString();
         }
-        return Tooltip.create(title.copy().append("\n" + effect + "\n" + cost + "\n" + charge
+        return Tooltip.create(title.copy().append("\n" + ClientWizardData.masteryText(id).getString() + "\n" + effect + "\n" + cost + "\n" + charge
                 + "\n" + staffInfo + "\n" + action));
     }
 
@@ -192,7 +207,7 @@ public class WizardMenuScreen extends Screen {
         if (!equipped.equals(ClientWizardData.getEquippedSpells())
                 || !unlocked.equals(ClientWizardData.getUnlockedSpells())
                 || !Objects.equals(selected, ClientWizardData.getSelectedSpell())
-                || maxSlots != ClientWizardData.getMaxSlots() || staff != currentStaff() || race != currentRace()) {
+                || totalXp != ClientWizardData.getTotalXp() || maxSlots != ClientWizardData.getMaxSlots() || staff != currentStaff() || race != currentRace()) {
             rebuildWidgets();
         }
     }

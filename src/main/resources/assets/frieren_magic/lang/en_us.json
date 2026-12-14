@@ -1,4 +1,7 @@
 {
+  "tooltip.frieren_magic.mastery.1": "Basic · %s XP",
+  "tooltip.frieren_magic.mastery.2": "Adept · %s XP",
+  "tooltip.frieren_magic.mastery.3": "Master · %s XP",
   "itemGroup.frieren_magic": "Frieren Magic",
   "item.frieren_magic.apprentice_staff": "Apprentice's Staff",
   "item.frieren_magic.fern_staff": "Fern's Staff",
@@ -122,7 +125,7 @@
   "advancement.frieren_magic.journey.mimic.desc": "Defeat a mimic.",
   "advancement.frieren_magic.journey.wayfarer_camp.title": "A Roadside Respite",
   "advancement.frieren_magic.journey.wayfarer_camp.desc": "Find a wayfarer mage’s camp.",
-  "tooltip.frieren_magic.grimoire.study_time": "Study time: %s s",
+  "tooltip.frieren_magic.grimoire.study_time": "Base study time: %s s",
   "effect.frieren_magic.zoltraak": "Fire offensive magic. Mastery changes its form.",
   "effect.frieren_magic.judradjim": "Call down lightning that damages enemies along its path and on impact.",
   "effect.frieren_magic.vollzanbel": "Project a stream of fire where you aim.",

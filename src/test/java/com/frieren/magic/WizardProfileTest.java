@@ -120,4 +120,61 @@ public class WizardProfileTest {
         assertEquals(5, profile.getEquippedSpells().size());
         assertTrue(profile.getEquippedSpells().contains("spell_5"));
     }
+
+    @Test
+    void swapsKeepSlotOrderAcrossSave() {
+        profile.unlockSpell("jilwer");
+        profile.unlockSpell("doom");
+        assertTrue(profile.swapSelected("zoltraak", "doom"));
+        assertEquals(java.util.List.of("doom", "jilwer", "zoltraak"), profile.getEquippedSpells());
+        assertFalse(profile.swapSelected("zoltraak", "jilwer"));
+        profile.unlockSpell("flight");
+        assertFalse(profile.swapSelected("doom", "flight"));
+        assertFalse(profile.swapSelected("doom", "unknown"));
+        var ops = com.mojang.serialization.JsonOps.INSTANCE;
+        var saved = WizardProfileData.CODEC.encodeStart(ops, profile).getOrThrow();
+        var copy = WizardProfileData.CODEC.parse(ops, saved).getOrThrow();
+        assertEquals(profile.getEquippedSpells(), copy.getEquippedSpells());
+        assertEquals("doom", copy.getSelectedSpell());
+    }
+
+    @Test
+    void rankDowngradePreservesKnowledgeAndAllowsReplacement() {
+        profile.setTotalMagicXp(25000);
+        for (int i = 1; i <= 9; i++) profile.unlockSpell("spell_" + i);
+        profile.setSelectedSpell("spell_9");
+        profile.setTotalMagicXp(0);
+        assertEquals(5, profile.getEquippedSpells().size());
+        assertEquals("zoltraak", profile.getSelectedSpell());
+        assertTrue(profile.swapSelected("zoltraak", "spell_9"));
+        assertTrue(profile.hasUnlockedSpell("zoltraak"));
+        assertEquals("spell_9", profile.getEquippedSpells().getFirst());
+        assertEquals(5, profile.getEquippedSpells().size());
+    }
+
+    @Test
+    void repairsLegacySlots() {
+        var ops = com.mojang.serialization.JsonOps.INSTANCE;
+        var saved = WizardProfileData.CODEC.encodeStart(ops, profile).getOrThrow().getAsJsonObject();
+        saved.getAsJsonArray("unlocked_spells").remove(0);
+        saved.add("equipped_spells", com.google.gson.JsonParser.parseString(
+                "[\"doom\",\"flight\",\"defensive_barrier\"]"));
+        saved.addProperty("selected_spell", "doom");
+        var copy = WizardProfileData.CODEC.parse(ops, saved).getOrThrow();
+        assertEquals(java.util.List.of("zoltraak"), copy.getEquippedSpells());
+        assertTrue(copy.hasUnlockedSpell(copy.getSelectedSpell()));
+        assertFalse(copy.hasUnlockedSpell("doom"));
+    }
+
+    @Test
+    void masteryThresholdsAndXpCeiling() {
+        assertEquals(1, WizardProfileData.masteryLevel(299));
+        assertEquals(2, WizardProfileData.masteryLevel(300));
+        assertEquals(2, WizardProfileData.masteryLevel(999));
+        assertEquals(3, WizardProfileData.masteryLevel(1000));
+        profile.addSpellXp("zoltraak", Integer.MAX_VALUE);
+        profile.addSpellXp("zoltraak", 20);
+        assertEquals(Integer.MAX_VALUE, profile.getTotalMagicXp());
+        assertEquals(Integer.MAX_VALUE, profile.getSpellXp("zoltraak"));
+    }
 }

@@ -16,8 +16,13 @@ public record SyncProfilePacket(
         List<String> unlockedSpells,
         List<String> equippedSpells,
         String selectedSpell,
-        int maxSlots
+        int maxSlots,
+        List<Integer> masteryXp
 ) implements CustomPacketPayload {
+
+    public SyncProfilePacket {
+        if (masteryXp.size() != unlockedSpells.size()) throw new IllegalArgumentException("Invalid mastery count");
+    }
 
     public static final Type<SyncProfilePacket> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(FrierenMagic.MOD_ID, "sync_profile"));
 
@@ -30,16 +35,20 @@ public record SyncProfilePacket(
                 ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).encode(buf, packet.equippedSpells());
                 ByteBufCodecs.STRING_UTF8.encode(buf, packet.selectedSpell());
                 ByteBufCodecs.INT.encode(buf, packet.maxSlots());
+                packet.masteryXp().forEach(xp -> ByteBufCodecs.VAR_INT.encode(buf, xp));
             },
-            buf -> new SyncProfilePacket(
-                    ByteBufCodecs.STRING_UTF8.decode(buf),
-                    ByteBufCodecs.INT.decode(buf),
-                    ByteBufCodecs.STRING_UTF8.decode(buf),
-                    ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf),
-                    ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf),
-                    ByteBufCodecs.STRING_UTF8.decode(buf),
-                    ByteBufCodecs.INT.decode(buf)
-            )
+            buf -> {
+                String race = ByteBufCodecs.STRING_UTF8.decode(buf);
+                int xp = ByteBufCodecs.INT.decode(buf);
+                String rank = ByteBufCodecs.STRING_UTF8.decode(buf);
+                var known = ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf);
+                var equipped = ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list()).decode(buf);
+                String selected = ByteBufCodecs.STRING_UTF8.decode(buf);
+                int slots = ByteBufCodecs.INT.decode(buf);
+                var mastery = new java.util.ArrayList<Integer>(known.size());
+                for (int i = 0; i < known.size(); i++) mastery.add(ByteBufCodecs.VAR_INT.decode(buf));
+                return new SyncProfilePacket(race, xp, rank, known, equipped, selected, slots, mastery);
+            }
     );
 
     @Override

@@ -1,4 +1,7 @@
 {
+  "tooltip.frieren_magic.mastery.1": "Básico · %s XP",
+  "tooltip.frieren_magic.mastery.2": "Adepto · %s XP",
+  "tooltip.frieren_magic.mastery.3": "Maestro · %s XP",
   "itemGroup.frieren_magic": "Magia de Frieren",
   "item.frieren_magic.apprentice_staff": "Báculo de Aprendiz",
   "item.frieren_magic.fern_staff": "Báculo de Fern",
@@ -122,7 +125,7 @@
   "advancement.frieren_magic.journey.mimic.desc": "Derrota a un mímico.",
   "advancement.frieren_magic.journey.wayfarer_camp.title": "Una pausa en el camino",
   "advancement.frieren_magic.journey.wayfarer_camp.desc": "Encuentra un refugio de magos itinerantes.",
-  "tooltip.frieren_magic.grimoire.study_time": "Tiempo de estudio: %s s",
+  "tooltip.frieren_magic.grimoire.study_time": "Estudio base: %s s",
   "effect.frieren_magic.zoltraak": "Dispara magia ofensiva. La maestría cambia la variante.",
   "effect.frieren_magic.judradjim": "Lanza un rayo que daña a lo largo de su recorrido y al impactar.",
   "effect.frieren_magic.vollzanbel": "Proyecta un torrente de fuego en la dirección apuntada.",

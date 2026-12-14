@@ -29,7 +29,7 @@ public class GrimoireStudyScreen extends Screen {
 
     private final String spellId;
     private final boolean offHand;
-    private final int studyTicks;
+    private int studyTicks;
     private boolean interrupted;
     private boolean bookmarked;
     private float studyProgress;
@@ -47,6 +47,16 @@ public class GrimoireStudyScreen extends Screen {
         this.studyTicks = studyTicks;
     }
 
+    private void refreshDuration() {
+        if (minecraft == null || minecraft.player == null || isChanneling) return;
+        var hand = offHand ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND;
+        if (minecraft.player.getItemInHand(hand).getItem() instanceof GrimoireItem book
+                && spellId.equals(book.getSpellId())) {
+            bookmarked = GrimoireItem.hasBookmark(minecraft.player, hand);
+            studyTicks = StudyTiming.duration(book.getStudyTicksRequired(), bookmarked);
+        }
+    }
+
     @Override
     protected void init() {
         pageWidth = Math.min(174, (width - 20) / 2);
@@ -57,7 +67,7 @@ public class GrimoireStudyScreen extends Screen {
                 FrierenMagic.MOD_ID, "grimoire_" + spellId));
         bookIcon = new ItemStack(item == Items.AIR ? Items.BOOK : item);
 
-        bookmarked = item instanceof GrimoireItem book && studyTicks < book.getStudyTicksRequired();
+        refreshDuration();
         boolean known = studyProgress >= 100 || ClientWizardData.getUnlockedSpells().contains(spellId);
         if (known) {
             studyProgress = 100.0f;
@@ -72,6 +82,7 @@ public class GrimoireStudyScreen extends Screen {
                     Component.literal(isChanneling ? "Estudiando…" : "Iniciar estudio"),
                     FrierenButton.Style.STUDY, "", button -> {
                         if (!isChanneling && !ClientWizardData.getUnlockedSpells().contains(spellId)) {
+                            refreshDuration();
                             interrupted = false;
                             isChanneling = true;
                             PacketDistributor.sendToServer(new StudySpellPacket(spellId, offHand, true));

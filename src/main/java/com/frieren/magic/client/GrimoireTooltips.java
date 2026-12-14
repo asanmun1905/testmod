@@ -18,5 +18,7 @@ public final class GrimoireTooltips {
         event.getToolTip().add(Component.translatable(known
                 ? "tooltip.frieren_magic.grimoire.known" : "tooltip.frieren_magic.grimoire.new")
                 .withStyle(known ? ChatFormatting.GREEN : ChatFormatting.YELLOW));
+        if (known) event.getToolTip().add(ClientWizardData.masteryText(book.getSpellId()).copy()
+                .withStyle(ChatFormatting.AQUA));
     }
 }
