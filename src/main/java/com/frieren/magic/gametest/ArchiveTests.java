@@ -72,12 +72,15 @@ public class ArchiveTests {
         var profile = new SyncProfilePacket("Humano", 1200, "Mago", List.of("doom", "zoltraak"),
                 List.of("zoltraak", "doom"), "zoltraak", 6, List.of(200, 1000));
         var swap = new EquipSpellPacket("doom", true, "zoltraak");
+        var shield = new com.frieren.magic.network.SyncBarrierPacket(java.util.UUID.randomUUID(), true, .8f, 1L << 62);
         var buffer = Unpooled.buffer();
         try {
             SyncProfilePacket.STREAM_CODEC.encode(buffer, profile);
             EquipSpellPacket.STREAM_CODEC.encode(buffer, swap);
             helper.assertTrue(profile.equals(SyncProfilePacket.STREAM_CODEC.decode(buffer)), "Lost mastery data");
             helper.assertTrue(swap.equals(EquipSpellPacket.STREAM_CODEC.decode(buffer)), "Lost slot selection");
+            com.frieren.magic.network.SyncBarrierPacket.STREAM_CODEC.encode(buffer, shield);
+            helper.assertTrue(shield.equals(com.frieren.magic.network.SyncBarrierPacket.STREAM_CODEC.decode(buffer)), "Lost broken cells");
             helper.assertTrue(!buffer.isReadable(), "Trailing packet bytes");
         } finally {
             buffer.release();

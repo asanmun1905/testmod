@@ -1,6 +1,5 @@
 package com.frieren.magic.spell;
 
-import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.ModConfig;
 import com.frieren.magic.network.SyncCatastraviaPacket;
@@ -78,11 +77,6 @@ public class CatastraviaManager {
         } else {
             int burstTick = activeTicks - inst.chargeTicks;
             int maxBurstTicks = Math.max(20, (int) Math.round(ModConfig.CATASTRAVIA_BURST_DURATION_SEC.get() * 20.0));
-            if (burstTick > maxBurstTicks) {
-                caster.stopUsingItem();
-                stopForCaster(caster);
-                return;
-            }
             if (inst.phase == PHASE_CHARGE) {
                 inst.phase = PHASE_BURST;
                 level.playSound(null, inst.origin.x, inst.origin.y, inst.origin.z,
@@ -92,7 +86,7 @@ public class CatastraviaManager {
             inst.phaseTick = burstTick;
 
             fireNeedlesForTick(inst, caster, burstTick);
-            if (burstTick % 5 == 0) {
+            if ((burstTick % maxBurstTicks) % 5 == 0) {
                 level.playSound(null, inst.origin.x, inst.origin.y, inst.origin.z,
                         SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.9f, 1.65f);
             }
@@ -275,29 +269,21 @@ public class CatastraviaManager {
                 }
             }
 
+            var shield = BarrierPlane.first(inst.level, caster, n.pos, segEnd, 1);
+            if (shield != null && n.pos.distanceToSqr(shield.point()) <= bestDistSq) {
+                DefensiveBarrierSpell.absorb(inst.level, shield, "catastravia", 2f);
+                shatteredAny |= !BarrierPlane.active(shield.owner());
+                it.remove();
+                continue;
+            }
             if (hitEntity != null) {
-                boolean hadPlayerBarrier = hitEntity instanceof ServerPlayer sp && DefensiveBarrierSpell.isBarrierActive(sp.getUUID());
-                boolean hadDummyBarrier = hitEntity instanceof com.frieren.magic.entity.SpellCasterDummyEntity dummy
-                        && dummy.isDefensiveBarrierActive();
-
-                if (hadPlayerBarrier || hadDummyBarrier) {
-                    DefensiveBarrierSpell.notifyBarrierSpellHit(inst.level, hitEntity, "catastravia", n.aimEnd.subtract(n.pos));
-                }
-
                 if (ignoreInvuln) {
                     hitEntity.invulnerableTime = 0;
-                    MagicPractice.hit(caster, hitEntity, inst.level.damageSources().magic(), needleDmg);
+                    com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(caster, hitEntity, inst.level.damageSources().magic(), needleDmg);
                 } else {
                     tickDamageAccum.merge(hitEntity.getId(), needleDmg, Float::sum);
                 }
 
-                // Solo se marca rotura si la barrera realmente se quedó sin maná tras el impacto (no instantáneamente)
-                if (hadPlayerBarrier && hitEntity instanceof ServerPlayer sp && !DefensiveBarrierSpell.isBarrierActive(sp.getUUID())) {
-                    shatteredAny = true;
-                } else if (hadDummyBarrier && hitEntity instanceof com.frieren.magic.entity.SpellCasterDummyEntity dummy
-                        && !dummy.isDefensiveBarrierActive()) {
-                    shatteredAny = true;
-                }
                 it.remove();
             } else if (blockHit.getType() != HitResult.Type.MISS) {
                 it.remove();
@@ -311,7 +297,7 @@ public class CatastraviaManager {
             for (var entry : tickDamageAccum.entrySet()) {
                 Entity e = inst.level.getEntity(entry.getKey());
                 if (e instanceof LivingEntity le && le.isAlive()) {
-                    MagicPractice.hit(caster, le, inst.level.damageSources().magic(), entry.getValue());
+                    com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(caster, le, inst.level.damageSources().magic(), entry.getValue());
                 }
             }
         }

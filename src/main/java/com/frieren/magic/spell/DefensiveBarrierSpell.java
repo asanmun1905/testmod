@@ -38,6 +38,49 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @EventBusSubscriber(modid = FrierenMagic.MOD_ID)
 public class DefensiveBarrierSpell implements Spell {
+    private static final Map<UUID, Long> CLIENT_HOLES = new ConcurrentHashMap<>();
+    private static final Map<LivingEntity, Wear> WEAR = new java.util.WeakHashMap<>();
+    private static final class Wear {
+        final float[] stress = new float[BarrierPlane.CELLS.size()];
+        long holes;
+    }
+
+    public static long broken(LivingEntity e) {
+        if (e instanceof SpellCasterDummyEntity d) return d.holes();
+        if (e.level().isClientSide) return CLIENT_HOLES.getOrDefault(e.getUUID(), 0L);
+        Wear w = WEAR.get(e);
+        return w == null ? 0 : w.holes;
+    }
+
+    public static void resetCells(LivingEntity e) { WEAR.remove(e); }
+
+    // Already traced shots have passed the physical plane. Suppress only their
+    // own secondary frontal reduction, never unrelated attacks on other cells.
+    private static DamageSource tracedSource;
+    private static LivingEntity tracedTarget;
+
+    public static void tracedHit(net.minecraft.world.entity.Entity caster, LivingEntity target, DamageSource source, float damage) {
+        DamageSource prior = tracedSource;
+        LivingEntity previous = tracedTarget;
+        tracedSource = source;
+        tracedTarget = target;
+        try { com.frieren.magic.mana.MagicPractice.hit(caster, target, source, damage); }
+        finally { tracedSource = prior; tracedTarget = previous; }
+    }
+
+    private static void strain(LivingEntity e, Vec3 point, float cost) {
+        var cell = BarrierPlane.of(e, 1).at(point);
+        if (cell == null) return;
+        Wear w = WEAR.computeIfAbsent(e, key -> new Wear());
+        w.stress[cell.index()] += cost;
+        if (w.stress[cell.index()] < 18f) return;
+        w.holes |= cell.bit();
+        if (e instanceof SpellCasterDummyEntity d) d.setHoles(w.holes);
+        else if (e instanceof ServerPlayer player)
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
+                    new SyncBarrierPacket(player.getUUID(), true, integrity(player), w.holes));
+    }
+
     private static final float FRONTAL_DAMAGE_MULTIPLIER = 0.04f; // Reduce un 96% el daño entrante cuando está intacta
     private static final double BARRIER_DISTANCE = BarrierPlane.DISTANCE;
     private static final Map<UUID, Float> CLIENT_INTEGRITY = new ConcurrentHashMap<>();
@@ -80,13 +123,16 @@ public class DefensiveBarrierSpell implements Spell {
         return ACTIVE_BARRIERS.getOrDefault(playerId, false);
     }
 
-    public static void setClientBarrierActive(UUID id, boolean active, float integrity) {
+    public static void setClientBarrierActive(UUID id, boolean active, float integrity, long broken) {
+        if (active && broken != 0) CLIENT_HOLES.put(id, broken);
+        else CLIENT_HOLES.remove(id);
         if (active) CLIENT_INTEGRITY.put(id, integrity);
         else CLIENT_INTEGRITY.remove(id);
     }
 
     public static void clearClientBarriers() {
         CLIENT_INTEGRITY.clear();
+        CLIENT_HOLES.clear();
     }
 
     public static boolean clientActive(UUID id) {
@@ -104,7 +150,7 @@ public class DefensiveBarrierSpell implements Spell {
     public static void startTracking(PlayerEvent.StartTracking event) {
         if (event.getEntity() instanceof ServerPlayer viewer && event.getTarget() instanceof ServerPlayer target) {
             PacketDistributor.sendToPlayer(viewer, new SyncBarrierPacket(target.getUUID(),
-                    isBarrierActive(target.getUUID()), integrity(target)));
+                    isBarrierActive(target.getUUID()), integrity(target), broken(target)));
         }
     }
 
@@ -155,10 +201,11 @@ public class DefensiveBarrierSpell implements Spell {
         } else {
             ACTIVE_BARRIERS.remove(playerId);
             LAST_SENT.remove(playerId);
+            resetCells(player);
         }
 
         // Sincronizar estado a todos los jugadores que rastrean a este jugador
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncBarrierPacket(playerId, active, integrity(player)));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncBarrierPacket(playerId, active, integrity(player), broken(player)));
     }
 
     @SubscribeEvent
@@ -182,12 +229,13 @@ public class DefensiveBarrierSpell implements Spell {
             setBarrierActive(player, false);
         } else if (Math.abs(current - LAST_SENT.getOrDefault(playerId, -1f)) >= .002f) {
             LAST_SENT.put(playerId, current);
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncBarrierPacket(playerId, true, current));
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncBarrierPacket(playerId, true, current, broken(player)));
         }
     }
 
     public static void absorb(ServerLevel level, BarrierPlane.Contact hit, String spell, float cost) {
         LivingEntity owner = hit.owner();
+        strain(owner, hit.point(), cost);
         com.frieren.magic.network.ModNetworking.sendSpellVfx(level, "barrier_hit_" + spell,
                 hit.point(), hit.point().subtract(hit.normal()), integrity(owner), 8);
         if (owner instanceof SpellCasterDummyEntity dummy) {
@@ -250,6 +298,7 @@ public class DefensiveBarrierSpell implements Spell {
 
     @SubscribeEvent
     public static void onLivingDamagePre(LivingDamageEvent.Pre event) {
+        if (event.getSource() == tracedSource && event.getEntity() == tracedTarget) return;
         if (event.getEntity() instanceof com.frieren.magic.entity.SpellCasterDummyEntity dummy
                 && dummy.isDefensiveBarrierActive()) {
             DamageSource source = event.getSource();

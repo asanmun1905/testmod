@@ -45,36 +45,24 @@ void main() {
     float side = length(transverse);
     bool cap = abs(dot(N, viewAxis)) > 0.5;
     float ndotv = cap || side < 0.001 ? 1.0 : abs(dot(N, transverse)) / side;
-    float fresnel = clamp(1.0 - ndotv, 0.0, 1.0);
-
-    float t = GameTime * 1200.0;
-    vec2 flowUv = vec2(texCoord0.x * 46.0 - t * 0.65, texCoord0.y * 28.0);
-    float n1 = vnoise(flowUv);
-    float n2 = vnoise(flowUv * 2.4 + vec2(-t * 0.45, 7.1));
-
-    // Motas blancas finas y sutiles solo en el borde de silueta que parecen "comer" el contorno
-    float edgeMask = smoothstep(0.70, 0.96, fresnel);
-    float motes = smoothstep(0.64, 0.82, n1 * 0.6 + n2 * 0.4) * edgeMask;
-    float fineRim = smoothstep(0.68, 0.96, fresnel) * 0.88;
-
-    // Crestas finas concéntricas en el frente mientras el haz se expande
-    float frontCrest = 0.0;
-    if (ExpandProgress < 0.98) {
-        float frontZone = smoothstep(0.86, 0.98, texCoord0.x);
-        float rings = smoothstep(0.75, 0.96, sin((1.0 - texCoord0.x) * 85.0 - t * 1.4) * 0.5 + 0.5);
-        frontCrest = frontZone * rings * edgeMask * 0.55;
+    // Projected radius gives the same ink-to-rim ratio at oblique angles.
+    float r = sqrt(max(0.0, 1.0 - ndotv * ndotv));
+    vec3 ink = vec3(.005, .003, .011);
+    if (cap || r < .81) {
+        fragColor = vec4(ink, fade) * ColorModulator;
+        return;
     }
-
-    // Silueta oscura con borde luminoso y crestas de expansión
-    float rimAmount = clamp(fineRim + motes * 0.52 + frontCrest, 0.0, 1.0);
-    vec3 col = mix(vec3(0.012, 0.009, 0.028), RimColor * clamp(GlowIntensity, 0.6, 2.0), rimAmount);
-
-    // Long broken strands travel along the flanks, leaving the central ink untouched.
-    float angle = texCoord0.y * 6.2831853;
-    float lane = sin(angle * 17.0 + 0.7 * sin(angle * 5.0 + t * 1.8)
-                     + sin(texCoord0.x * 17.0 - t * 4.0) * 0.8);
-    float strand = smoothstep(.91, .997, lane) * smoothstep(.38, .73, n1);
-    float flank = smoothstep(.15, .66, fresnel) * (1.0 - fineRim);
-    col += vec3(.12,.27,1.0) * flank * (.23 + strand * 1.25 + .48 * n2);
+    float t = floor(GameTime * 1200.0 * 18.0);
+    vec2 uv = vec2(texCoord0.x * 64.0 - t * .38, texCoord0.y * 45.0);
+    float dust = hash21(floor(gl_FragCoord.xy) + mod(t, 251.0));
+    float clump = vnoise(uv) - .5;
+    float stipple = (dust - .5) * .115 + clump * .061;
+    float edge = r + stipple * (1.0 - smoothstep(.96,.998,r));
+    float fringe = smoothstep(.865, .90, edge);
+    float chalk = smoothstep(.929,.946,edge);
+    float crest = (1.0 - ExpandProgress) * smoothstep(.82,1.0,texCoord0.x);
+    vec3 light = mix(vec3(.84,.97,1.0), RimColor,.45) * clamp(GlowIntensity, .65, 1.4);
+    vec3 indigo = vec3(.115,.087,.38) * (.6 + dust);
+    vec3 col = mix(ink, mix(indigo, light, chalk + crest * .05), fringe);
     fragColor = vec4(col, fade) * ColorModulator;
 }

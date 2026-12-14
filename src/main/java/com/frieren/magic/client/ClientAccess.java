@@ -262,6 +262,13 @@ public class ClientAccess {
                 }
             }
 
+            var cast = CLIENT_CATASTRAVIA.get(n.castId);
+            var barrier = com.frieren.magic.spell.BarrierPlane.first(level,
+                    cast == null ? null : level.getEntity(cast.casterId()), n.pos, hitPos, 1);
+            if (barrier != null) {
+                hitPos = barrier.point();
+                hit = true;
+            }
             n.pos = hitPos;
             n.curveT = nextT;
 

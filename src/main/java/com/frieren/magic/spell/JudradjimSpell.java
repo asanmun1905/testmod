@@ -1,6 +1,5 @@
 package com.frieren.magic.spell;
 
-import com.frieren.magic.mana.MagicPractice;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -50,7 +49,7 @@ public class JudradjimSpell implements Spell {
         }
 
         // Continuous electric arc damage every 3 ticks while holding right-click
-        if (activeTicks % 3 == 0) {
+        if (activeTicks > 0 && activeTicks % 3 == 0) {
             Vec3 eyePos = player.getEyePosition();
             Vec3 look = player.getLookAngle();
             Vec3 right = look.cross(new Vec3(0, 1, 0));
@@ -60,22 +59,35 @@ public class JudradjimSpell implements Spell {
             Vec3 staffTip = eyePos.add(look.scale(1.2)).add(right.scale(0.32)).add(0, -0.1, 0);
             Vec3 reach = eyePos.add(look.scale(64.0));
             BlockHitResult hit = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            Vec3 targetPos = (hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : reach;
+            Vec3 limit = hit.getLocation();
+            var shield = BarrierPlane.first(level, player, staffTip, limit, 1);
+            if (shield != null) limit = shield.point();
+            double distance = staffTip.distanceTo(limit);
+            if (distance < .01) return;
+            double length = BeamTiming.front(distance, activeTicks, BeamTiming.LIGHTNING);
+            Vec3 targetPos = staffTip.lerp(limit, length / distance);
 
             AABB beamBox = new AABB(staffTip, targetPos).inflate(2.5);
             List<LivingEntity> beamTargets = serverLevel.getEntitiesOfClass(LivingEntity.class, beamBox,
-                    e -> e != player && e.isAlive() && isNearSegment(e.position(), staffTip, targetPos, 2.6));
+                    e -> e != player && e.isAlive()
+                            && (shield == null || shield.inFront(e.getBoundingBox().getCenter()))
+                            && e.position().subtract(targetPos).dot(look) <= 0 && isNearSegment(e.position(), staffTip, targetPos, 2.6));
             for (LivingEntity target : beamTargets) {
                 DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, "judradjim", look);
-                MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 9.0f);
+                com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().lightningBolt(), 9.0f);
                 target.invulnerableTime = 0;
             }
 
+            if (length < distance) return;
+            if (shield != null) {
+                DefensiveBarrierSpell.absorb(serverLevel, shield, "judradjim", 2f);
+                return;
+            }
             float radius = 6.5f;
             AABB impactArea = new AABB(targetPos.x - radius, targetPos.y - radius, targetPos.z - radius,
                     targetPos.x + radius, targetPos.y + radius, targetPos.z + radius);
             for (LivingEntity target : serverLevel.getEntitiesOfClass(LivingEntity.class, impactArea, e -> e != player && e.isAlive())) {
-                MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 7.5f);
+                com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().lightningBolt(), 7.5f);
                 target.setRemainingFireTicks(60);
             }
 
@@ -129,6 +141,17 @@ public class JudradjimSpell implements Spell {
         BlockHitResult hit = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         Vec3 targetPos = (hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : reach;
 
+        var shield = BarrierPlane.first(level, player, staffTip, targetPos, 1);
+        Vec3 end = shield == null ? targetPos : shield.point();
+        com.frieren.magic.network.ModNetworking.sendSpellVfx(serverLevel, "judradjim", staffTip, end, shield == null ? 8 : 0, 22);
+        BeamArrival.schedule(player, () -> {
+            var contact = BarrierPlane.first(level, player, staffTip, end.add(end.subtract(staffTip).normalize().scale(.01)), 1);
+            if (contact != null) DefensiveBarrierSpell.absorb(serverLevel, contact, "judradjim", 9);
+            else if (shield == null) impact(player, serverLevel, staffTip, end, look);
+        });
+    }
+
+    private void impact(ServerPlayer player, ServerLevel serverLevel, Vec3 staffTip, Vec3 targetPos, Vec3 look) {
         Random random = new Random();
 
         // 1. Rayo principal morado desde la punta del báculo hasta el objetivo
@@ -151,7 +174,7 @@ public class JudradjimSpell implements Spell {
         List<LivingEntity> beamTargets = serverLevel.getEntitiesOfClass(LivingEntity.class, beamBoundingBox,
                 e -> e != player && isNearSegment(e.position(), staffTip, targetPos, 2.0));
         for (LivingEntity target : beamTargets) {
-            MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 18.0f);
+            com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().lightningBolt(), 18.0f);
         }
 
         // 4. Cataclismo e impacto final en el objetivo
@@ -161,7 +184,7 @@ public class JudradjimSpell implements Spell {
 
         List<LivingEntity> targets = serverLevel.getEntitiesOfClass(LivingEntity.class, impactArea, e -> e != player);
         for (LivingEntity target : targets) {
-            MagicPractice.hit(player, target, serverLevel.damageSources().lightningBolt(), 30.0f);
+            com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().lightningBolt(), 30.0f);
             target.setRemainingFireTicks(100);
         }
 
@@ -195,7 +218,6 @@ public class JudradjimSpell implements Spell {
         }
 
         // 7. Paisaje sonoro demoledor: Rayo de la Diosa y VFX 3D
-        com.frieren.magic.network.ModNetworking.sendSpellVfx(serverLevel, "judradjim", staffTip, targetPos, radius, 16);
         serverLevel.playSound(null, BlockPos.containing(targetPos), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 3.0f, 0.65f);
         serverLevel.playSound(null, BlockPos.containing(targetPos), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.0f, 0.75f);
         serverLevel.playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(), SoundSource.PLAYERS, 2.0f, 1.25f);

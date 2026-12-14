@@ -52,10 +52,10 @@ public class ModConfig {
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_BURST_DAMAGE;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_KNOCKBACK;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_BELL_RADIUS;
-    public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_SCALE;
+    public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_SCALE, LARGE_MAGNIFICATION;
 
     public static float largeBell() {
-        return (float)(ZOLTRAAK_LARGE_BELL_RADIUS.get() * ZOLTRAAK_LARGE_SCALE.get());
+        return (float)(ZOLTRAAK_LARGE_BELL_RADIUS.get() * ZOLTRAAK_LARGE_SCALE.get() * LARGE_MAGNIFICATION.get());
     }
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_CYLINDER_RADIUS;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_GLOW_INTENSITY;
@@ -257,6 +257,8 @@ public class ModConfig {
                 .defineInRange("burstDamage", 45.0, 1.0, 200.0);
         ZOLTRAAK_LARGE_KNOCKBACK = b.comment("Fuerza de retroceso aplicada a los mobs alcanzados por Zoltraak Large.")
                 .defineInRange("knockback", 0.05, 0.0, 6.0);
+        LARGE_MAGNIFICATION = b.comment("Multiplicador visual adicional. 1 recupera el tamaño anterior.")
+                .defineInRange("magnification", 1.8, 0.5, 3.0);
         ZOLTRAAK_LARGE_SCALE = b.comment("Escala visual del sello, cuerpo y aros. El radio de daño se configura con hitRadius.")
                 .defineInRange("visualScale", 2.1, 0.5, 3.0);
         ZOLTRAAK_LARGE_BELL_RADIUS = b.comment("Radio de la campana inicial (trompeta) de Zoltraak Large.")
@@ -372,7 +374,7 @@ public class ModConfig {
                 .defineInRange("fociCount", 10, 1, 20);
         CATASTRAVIA_CADENCE_TICKS = b.comment("Cadencia de disparo por foco en ticks (2-3 ticks = ~7-10 disparos/s por foco).")
                 .defineInRange("cadenceTicks", 2, 1, 10);
-        CATASTRAVIA_BURST_DURATION_SEC = b.comment("Duración máxima de la ráfaga de Catastravia en segundos.")
+        CATASTRAVIA_BURST_DURATION_SEC = b.comment("Duración de cada ciclo de Catastravia. Se repite mientras se canaliza.")
                 .defineInRange("burstDurationSec", 8.0, 1.0, 30.0);
         CATASTRAVIA_SPREAD_DEG = b.comment("Cono de dispersión angular de las agujas en grados (±5-8° recomendado).")
                 .defineInRange("spreadDeg", 6.5, 0.0, 25.0);

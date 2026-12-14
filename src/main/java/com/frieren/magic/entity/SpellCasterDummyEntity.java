@@ -39,6 +39,11 @@ public class SpellCasterDummyEntity extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> DATA_PRACTICE_TARGET =
             SynchedEntityData.defineId(SpellCasterDummyEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Long> HOLES =
+            SynchedEntityData.defineId(SpellCasterDummyEntity.class, EntityDataSerializers.LONG);
+    public long holes() { return entityData.get(HOLES); }
+    public void setHoles(long mask) { entityData.set(HOLES, mask); }
+
     private static final float MAX_BARRIER_MANA = 4500.0f;
     private float barrierMana = MAX_BARRIER_MANA;
     private int ticksSinceLastBarrierHit = 100;
@@ -50,6 +55,7 @@ public class SpellCasterDummyEntity extends PathfinderMob {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
+        builder.define(HOLES, 0L);
         builder.define(DATA_BARRIER_BROKEN_TICKS, 0);
         builder.define(DATA_BARRIER_INTEGRITY, 1.0f);
         builder.define(DATA_PRACTICE_TARGET, false);
@@ -132,6 +138,17 @@ public class SpellCasterDummyEntity extends PathfinderMob {
     }
 
     @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        Float yaw = com.frieren.magic.item.CasterEgg.placementYaw();
+        if (yaw != null) {
+            setYRot(yaw);
+            setYHeadRot(yaw);
+            yRotO = yHeadRotO = yBodyRot = yBodyRotO = yaw;
+        }
+    }
+
+    @Override
     public void tick() {
         boolean practice = MagicPractice.isTarget(this);
         if (practice) this.setDeltaMovement(Vec3.ZERO);
@@ -161,6 +178,10 @@ public class SpellCasterDummyEntity extends PathfinderMob {
 
             if ("defensive_barrier".equals(spellId)) {
                 this.ticksSinceLastBarrierHit++;
+                if (ticksSinceLastBarrierHit == 100 || entityData.get(DATA_BARRIER_BROKEN_TICKS) == 1) {
+                    com.frieren.magic.spell.DefensiveBarrierSpell.resetCells(this);
+                    setHoles(0);
+                }
                 int broken = this.entityData.get(DATA_BARRIER_BROKEN_TICKS);
                 if (broken > 0) {
                     int next = broken - 1;
@@ -178,8 +199,32 @@ public class SpellCasterDummyEntity extends PathfinderMob {
                 }
             } else if ("zoltraak_rapid".equals(spellId) && this.tickCount % 3 == 0) {
                 fireRapidShot(serverLevel);
+            } else if (tickCount % 2 == 0 && ("zoltraak_single".equals(spellId) || "zoltraak_large".equals(spellId)
+                    || "vollzanbel".equals(spellId))) {
+                testShield(serverLevel, spellId);
             }
         }
+    }
+
+    // Demonstrators stress the actual facet without dealing beam damage to bystanders.
+    private void testShield(ServerLevel level, String spell) {
+        boolean large = spell.equals("zoltraak_large"), fire = spell.equals("vollzanbel");
+        Vec3 eye = getEyePosition(), look = getLookAngle().normalize();
+        Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 start = large ? eye.add(look.scale(2.5)) : eye.add(look.scale(fire ? 1.65 : 1.45))
+                .add(right.scale((getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1) * (fire ? .34 : .28)))
+                .add(0, -.14, 0);
+        double range = large ? ModConfig.ZOLTRAAK_LARGE_RANGE.get()
+                : fire ? ModConfig.VOLLZANBEL_RANGE.get() : ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
+        var hit = fire ? com.frieren.magic.spell.BarrierPlane.first(level, this, start,
+                com.frieren.magic.spell.ZoltraakSpell.trace(this, start, look, range).getLocation(), 1)
+                : com.frieren.magic.spell.ZoltraakSpell.beamPath(this, eye, start, look, range, 1, large).shield();
+        if (hit == null || hit.axisPoint().subtract(start).dot(look) <= 0) return;
+        double distance = start.distanceTo(hit.axisPoint());
+        double front = large ? com.frieren.magic.spell.BeamTiming.length(distance, tickCount / 20d, 0,
+                ModConfig.ZOLTRAAK_LARGE_EXPAND_SPEED.get()) : com.frieren.magic.spell.BeamTiming.front(distance,
+                tickCount, fire ? com.frieren.magic.spell.BeamTiming.FIRE : com.frieren.magic.spell.BeamTiming.SINGLE);
+        if (front >= distance) com.frieren.magic.spell.DefensiveBarrierSpell.absorb(level, hit, spell, large ? 1.9f : 1.2f);
     }
 
     private void fireRapidShot(ServerLevel serverLevel) {

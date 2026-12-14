@@ -38,27 +38,27 @@ public class ModItems {
     // Spawn Eggs de Mobs de Demostración (Zoltraak Single/Rapid/Large y Vollzanbel)
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ZOLTRAAK_SINGLE_CASTER_SPAWN_EGG =
             ITEMS.register("zoltraak_single_caster_spawn_egg",
-                    () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    () -> new com.frieren.magic.item.CasterEgg(
                             ModEntities.ZOLTRAAK_SINGLE_CASTER, 0xE0F7FA, 0x00B4D8, new Item.Properties()));
 
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ZOLTRAAK_RAPID_CASTER_SPAWN_EGG =
             ITEMS.register("zoltraak_rapid_caster_spawn_egg",
-                    () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    () -> new com.frieren.magic.item.CasterEgg(
                             ModEntities.ZOLTRAAK_RAPID_CASTER, 0x0284C7, 0xE0F2FE, new Item.Properties()));
 
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ZOLTRAAK_LARGE_CASTER_SPAWN_EGG =
             ITEMS.register("zoltraak_large_caster_spawn_egg",
-                    () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    () -> new com.frieren.magic.item.CasterEgg(
                             ModEntities.ZOLTRAAK_LARGE_CASTER, 0x09090B, 0xE8F6FF, new Item.Properties()));
 
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> VOLLZANBEL_CASTER_SPAWN_EGG =
             ITEMS.register("vollzanbel_caster_spawn_egg",
-                    () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    () -> new com.frieren.magic.item.CasterEgg(
                             ModEntities.VOLLZANBEL_CASTER, 0x990014, 0x5A2D9C, new Item.Properties()));
 
     public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> DEFENSIVE_BARRIER_CASTER_SPAWN_EGG =
             ITEMS.register("defensive_barrier_caster_spawn_egg",
-                    () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    () -> new com.frieren.magic.item.CasterEgg(
                             ModEntities.DEFENSIVE_BARRIER_CASTER, 0x164E63, 0x67E8F9, new Item.Properties()));
 
     // Pociones y Objetos Folclóricos de Frieren

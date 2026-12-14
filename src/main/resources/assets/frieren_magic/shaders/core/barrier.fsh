@@ -11,6 +11,8 @@ void main() {
     float seam = 1.0 - smoothstep(.012, .027 + aa, abs(d));
     float glow = exp(-abs(d) * 20.0);
     float film = (1.0 - smoothstep(-aa, aa, d)) * (.075 + .065 * texCoord0.y);
+    float impact = smoothstep(.60, .98, vertexColor.r);
+    film *= 1.0 + 3.2 * impact;
     float alpha = min(1.0, film + .75 * seam + .25 * glow);
     vec3 rgb = mix(vec3(.12,.73,.85), vertexColor.rgb, .8 * seam + .2 * glow);
     fragColor = vec4(rgb, alpha * vertexColor.a) * ColorModulator;

@@ -12,13 +12,29 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Flat topped, odd-column honeycomb shared by collision, particles and rendering. */
-public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float integrity) {
+public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float integrity, long broken) {
+    public BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float integrity) {
+        this(center, normal, right, up, integrity, 0);
+    }
+
+    public float presence(Cell cell) {
+        return (broken & cell.bit()) == 0 ? cell.presence(integrity) : 0;
+    }
+
+    public Cell at(Vec3 point) {
+        Vec3 local = point.subtract(center);
+        double x = local.dot(right), y = local.dot(up);
+        for (Cell cell : CELLS) if (presence(cell) > .08f && cell.contains(x,y)) return cell;
+        return null;
+    }
+
     public static final double DISTANCE = 2.1;
     public static final float RADIUS = .32f;
     public static final float HEIGHT = (float) Math.sqrt(3) * RADIUS;
     public static final List<Cell> CELLS = cells();
 
-    public record Cell(float x, float y, float loss) {
+    public record Cell(float x, float y, int index, float loss) {
+        public long bit() { return 1L << index; }
         public float presence(float integrity) {
             return Math.clamp((integrity - loss) / .12f, 0f, 1f);
         }
@@ -38,9 +54,10 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
                 double distance = Math.hypot(x / 2.52, y / 2.05);
                 if (distance > 1) continue;
                 float noise = ((c * 73856093 ^ r * 19349663) & 255) / 255f;
-                result.add(new Cell(x, y, (float) (distance * distance * (.35 + .5 * noise))));
+                result.add(new Cell(x, y, result.size(), (float) (distance * distance * (.35 + .5 * noise))));
             }
         }
+        if (result.size() > Long.SIZE) throw new IllegalStateException("Exceeded shield mask");
         return List.copyOf(result);
     }
 
@@ -54,7 +71,7 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
         Vec3 n = e.getViewVector(tick).normalize();
         Vec3 x = Vec3.directionFromRotation(0, e.getViewYRot(tick) + 90).normalize();
         return new BarrierPlane(e.getEyePosition(tick).add(n.scale(DISTANCE)), n, x, x.cross(n).normalize(),
-                DefensiveBarrierSpell.integrity(e));
+                DefensiveBarrierSpell.integrity(e), DefensiveBarrierSpell.broken(e));
     }
 
     public Vec3 intersect(Vec3 start, Vec3 end) {
@@ -69,7 +86,10 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
         Vec3 local = point.subtract(center);
         double x = local.dot(right), y = local.dot(up);
         for (Cell cell : CELLS) {
-            if (cell.presence(integrity) > .08f && cell.contains(x, y)) return point;
+            if (cell.contains(x, y)) {
+                if (presence(cell) > .08f) return point;
+                if ((broken & cell.bit()) != 0) return null;
+            }
         }
         // Large has a finite footprint. Project hexagon edges perpendicular to the
         // beam, then find the closest point on an intact edge in that projection.
@@ -79,7 +99,7 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
         double bestSq = radius * radius;
         if (local.cross(axis).lengthSqr() > (radius + 3) * (radius + 3)) return null;
         for (Cell cell : CELLS) {
-            if (cell.presence(integrity) <= .08f) continue;
+            if (presence(cell) <= .08f) continue;
             Vec3 origin = center.add(right.scale(cell.x)).add(up.scale(cell.y));
             Vec3 prev = origin.add(right.scale(RADIUS));
             for (int i = 1; i <= 6; i++) {

@@ -1,6 +1,5 @@
 package com.frieren.magic.spell;
 
-import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.entity.ZoltraakProjectileEntity;
 import com.frieren.magic.item.FernStaffItem;
 import com.frieren.magic.item.StaffItem;
@@ -126,9 +125,9 @@ public class ZoltraakSpell implements Spell {
         double distance = start.distanceTo(limit);
         double length = isLarge ? BeamTiming.length(distance, activeTicks / 20.0,
                 com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_CHARGE_SEC.get(),
-                com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_EXPAND_SPEED.get()) : distance;
-        if (length <= 0) return;
-        Vec3 end = isLarge ? start.add(look.scale(length)) : limit;
+                com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_EXPAND_SPEED.get()) : BeamTiming.front(distance, activeTicks, BeamTiming.SINGLE);
+        if (isLarge && length <= 0) return;
+        Vec3 end = start.lerp(limit, length / distance);
         int firstTick = isLarge ? (int) Math.ceil(20 * com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_CHARGE_SEC.get()) : 0;
         activeTicks -= firstTick;
 
@@ -143,7 +142,7 @@ public class ZoltraakSpell implements Spell {
         }
 
         // Continuous beam damage every 2 ticks
-        if (activeTicks % 2 == 0) {
+        if (length > 0 && activeTicks % 2 == 0) {
             var profile = player.getData(ModAttachments.PROFILE);
             int mastery = profile.getSpellMasteryLevel("zoltraak");
             float baseTickDmg = isLarge
@@ -166,7 +165,7 @@ public class ZoltraakSpell implements Spell {
                             && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
                             && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
             for (LivingEntity target : targets) {
-                MagicPractice.hit(player, target, serverLevel.damageSources().magic(), tickDamage);
+                com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().magic(), tickDamage);
                 target.invulnerableTime = 0;
                 if (knockback > 0.01) {
                     Vec3 push = look.scale(knockback * 0.35).add(0, knockback * 0.08, 0);
@@ -281,24 +280,27 @@ public class ZoltraakSpell implements Spell {
             if (end.subtract(start).dot(look) <= 0) return;
 
             if (level instanceof ServerLevel sl) {
-                if (path.shield() != null) DefensiveBarrierSpell.absorb(sl, path.shield(), "zoltraak_large", damage * .2f);
-                AABB beamBox = new AABB(start, end).inflate(hitRadius + 0.5);
-                List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, beamBox,
-                        e -> e != player && e.isAlive()
-                            && (path.shield() == null || path.shield().inFront(e.getBoundingBox().getCenter()))
-                            && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
-                            && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
-                for (LivingEntity target : targets) {
-                    MagicPractice.hit(player, target, sl.damageSources().magic(), damage);
-                    target.invulnerableTime = 0;
-                    if (knockback > 0.01) {
-                        Vec3 push = look.scale(knockback).add(0, knockback * 0.15, 0);
-                        target.push(push.x, push.y, push.z);
-                        target.hurtMarked = true;
-                    }
-                }
                 ModNetworking.sendSpellVfx(sl, "zoltraak_large", start, end, 2.2f, 22);
-                if (path.shield() == null) ModNetworking.sendSpellVfx(sl, "zoltraak_large_sparks", end, end, 1.8f, 10);
+                BeamArrival.schedule(player, () -> {
+                    var contact = BarrierPlane.first(sl, player, start, end.add(look.scale(.01)), 1, hitRadius);
+                    if (contact != null) DefensiveBarrierSpell.absorb(sl, contact, "zoltraak_large", damage * .2f);
+                    AABB beamBox = new AABB(start, end).inflate(hitRadius + 0.5);
+                    List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, beamBox,
+                            e -> e != player && e.isAlive()
+                                && (contact == null || contact.inFront(e.getBoundingBox().getCenter()))
+                                && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
+                                && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
+                    for (LivingEntity target : targets) {
+                        com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, sl.damageSources().magic(), damage);
+                        target.invulnerableTime = 0;
+                        if (knockback > 0.01) {
+                            Vec3 push = look.scale(knockback).add(0, knockback * 0.15, 0);
+                            target.push(push.x, push.y, push.z);
+                            target.hurtMarked = true;
+                        }
+                    }
+                    if (contact == null) ModNetworking.sendSpellVfx(sl, "zoltraak_large_sparks", end, end, 1.8f, 10);
+                });
             }
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.2f, 0.95f);

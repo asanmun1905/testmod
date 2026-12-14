@@ -210,7 +210,7 @@ public class FrierenShaders {
             if (contact == null) clip.set(0f, 0f, 0f, 1f);
             else {
                 var n = contact.normal();
-                clip.set((float)n.x, (float)n.y, (float)n.z, (float)n.dot(camera.subtract(contact.point())) - .035f);
+                clip.set((float)n.x, (float)n.y, (float)n.z, (float)n.dot(camera.subtract(contact.point())) - .15f);
             }
         }
         var axis = zoltraakLargeShader.getUniform("BeamAxis");

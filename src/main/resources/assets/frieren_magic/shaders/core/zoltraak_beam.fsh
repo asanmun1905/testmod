@@ -35,6 +35,8 @@ void main() {
     float ripple = noise(vec2(x * 31.0 - seconds * 7.0, texCoord0.y * 6.0));
     float thread = noise(vec2(x * 14.0 - seconds * 9.0, texCoord0.y * 13.0));
     float edge = r + (ripple - 0.5) * 0.08;
+    float grain = hash21(floor(gl_FragCoord.xy) + mod(floor(seconds * 18.0), 251.0));
+    edge += (grain - .5) * .19 * smoothstep(.16,.33,r);
     float aa = clamp(fwidth(r) * 0.5, 0.012, 0.18);
     float core = 1.0 - smoothstep(.255 - aa, .29 + aa, edge);
     float rim = 1.0 - smoothstep(.33, .50 + aa, edge);
@@ -43,6 +45,7 @@ void main() {
     float arc = (1.0 - smoothstep(0.0, .045 + aa, abs(r - stream))) * smoothstep(.35,.76,thread);
     vec3 cyan = mix(EdgeColor, vec3(.15,.64,1.0), .46);
     vec3 light = cyan * (.30 * halo + .66 * rim) + vec3(.59,.83,1.0) * arc;
+    light += vec3(.62,.78,.95) * step(.84,grain) * smoothstep(.32,.43,r) * (1.0 - smoothstep(.46,.71,r));
     light = mix(light, vec3(1.0, .99, 1.0), core);
     fragColor = vec4(light * GlowIntensity * vertexColor.a * endFade, 1.0) * ColorModulator;
 }

@@ -15,6 +15,17 @@ class BeamTimingTest {
     }
 
     @Test
+    void noInstantBeamOrOvershoot() {
+        for (double speed : new double[]{BeamTiming.SINGLE, BeamTiming.LIGHTNING, BeamTiming.FIRE}) {
+            assertEquals(0, BeamTiming.front(64, 0, speed));
+            assertEquals(speed * .5, BeamTiming.front(64, .5, speed));
+            assertEquals(.5, BeamTiming.front(1.5, 1, speed));
+            assertEquals(1.5, BeamTiming.front(1.5, 3, speed));
+            assertEquals(64, BeamTiming.front(64, 100, speed));
+        }
+    }
+
+    @Test
     void wallLimitsGrowthEvenInTheFirstFrame() {
         assertEquals(0, BeamTiming.length(0, 1, 0, 100));
         assertEquals(0.1, BeamTiming.length(0.1, 0, 0, 100));

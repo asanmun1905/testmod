@@ -101,6 +101,11 @@ def sample_large(normal):
 assert max(sample_large((1,0,0))) < 12, "white beam core"
 assert min(sample_large((0,1,0))) > 180, "lost silhouette"
 assert max(sample_large((0,0,1))) < 12, "bright cap"
+# Probe a fixed angle across the frame. Only the fringe should have high contrast grain.
+assert max(sample_large((.8,.6,0))) < 8, "blue spill inside void"
+sample_large((.335,.942,0))
+rim = probe.read(viewport=(33,32,31,1),components=3)[::3]
+assert max(rim) - min(rim) > 140, "missing chalk grain"
 print("Zoltraak grazing view: dark core, white edge and dark cap passed")
 
 # A transparent film, luminous shared edge, and transparent corners.

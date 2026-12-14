@@ -15,6 +15,28 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class BarrierTests {
     @GameTest(template = "archive_test")
+    public static void eggFacesPlacerDirection(GameTestHelper h) {
+        var player = h.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        player.setYRot(127f);
+        player.setXRot(64f);
+        var egg = com.frieren.magic.registry.ModItems.DEFENSIVE_BARRIER_CASTER_SPAWN_EGG.get();
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        player.setItemInHand(hand, egg.getDefaultInstance());
+        var pos = h.absolutePos(new net.minecraft.core.BlockPos(1, 0, 1));
+        var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos),
+                net.minecraft.core.Direction.UP, pos, false);
+        egg.useOn(new net.minecraft.world.item.context.UseOnContext(player, hand, hit));
+        h.runAfterDelay(3, () -> {
+            var mobs = h.getLevel().getEntitiesOfClass(com.frieren.magic.entity.SpellCasterDummyEntity.class,
+                    new net.minecraft.world.phys.AABB(pos).inflate(2));
+            h.assertTrue(mobs.size() == 1, "Missing caster");
+            h.assertTrue(mobs.getFirst().getLookAngle().dot(Vec3.directionFromRotation(0, 127f)) > .999,
+                    "Caster facing wrong direction");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = "archive_test")
     public static void hexCoverage(GameTestHelper h) {
         Vec3 n = new Vec3(.6, 0, .8), x = new Vec3(-.8, 0, .6), y = new Vec3(0, 1, 0);
         var full = new BarrierPlane(Vec3.ZERO, n, x, y, 1);
@@ -69,6 +91,15 @@ public class BarrierTests {
             h.assertTrue(bolt.isRemoved() && bolt.position().distanceTo(point) < .001, "Fast bolt crossed shield");
         }
         h.assertTrue(shield.getBarrierIntegrity() < 1, "No mana spent");
+        var centerHit = BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1);
+        com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), centerHit, "zoltraak_single", 10);
+        h.assertTrue(BarrierPlane.of(shield, 1).at(point) != null, "Facet broke prematurely");
+        com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), centerHit, "zoltraak_single", 10);
+        h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1, 3.2) == null,
+                "Adjacent cells sealed the hole");
+        Vec3 neighbor = plane.up().scale(BarrierPlane.HEIGHT);
+        h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye.add(neighbor), shield.getEyePosition().add(neighbor), 1) != null,
+                "Neighbor lost collision");
         shield.shatterBarrierFor(20);
         h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1) == null, "Broken shield blocks");
         h.succeed();

@@ -1,6 +1,5 @@
 package com.frieren.magic.entity;
 
-import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.network.ModNetworking;
 import com.frieren.magic.registry.ModEntities;
 import net.minecraft.core.particles.ParticleTypes;
@@ -141,7 +140,7 @@ public class ZoltraakProjectileEntity extends ThrowableItemProjectile {
             var bounds = target.getBoundingBox();
             Vec3 contact = bounds.clip(from, to).or(() -> bounds.inflate(0.3).clip(from, to)).orElse(from);
             // Zoltraak es magia perforante mata-demonios: ignora defensas estándar
-            MagicPractice.hit(getOwner(), target, this.damageSources().magic(), this.damage);
+            com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(getOwner(), target, this.damageSources().magic(), this.damage);
             target.invulnerableTime = 0; // Permite daño rápido
 
             if (this.level() instanceof ServerLevel serverLevel) {

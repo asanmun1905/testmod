@@ -89,7 +89,7 @@ public class ZoltraakRenderer extends EntityRenderer<ZoltraakProjectileEntity> {
             }
             pts.add(fwd.scale(0.35));
         } else {
-            float tailLen = rapid ? 1.8f : 3.2f;
+            float tailLen = (rapid ? 1.8f : 3.2f) * Mth.clamp(entity.tickCount + partialTick, .01f, 1f);
             pts.add(fwd.scale(-tailLen));
             pts.add(fwd.scale(0.35));
         }

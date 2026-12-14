@@ -44,11 +44,13 @@ public class BarrierLevelRenderer {
         DefensiveBarrierSpell.clearClientBarriers();
         OPENED.clear();
         lastRenderTime = 0;
+        LAST_HOLES.clear();
         LAST_INTEGRITY.clear();
         DETACHED_HEXES.clear();
     }
 
     private static final java.util.Map<Integer, Integer> OPENED = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Long> LAST_HOLES = new java.util.HashMap<>();
     private static final java.util.Map<Integer, Float> LAST_INTEGRITY = new java.util.concurrent.ConcurrentHashMap<>();
     private static final List<DetachedHex> DETACHED_HEXES = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -69,7 +71,7 @@ public class BarrierLevelRenderer {
         }
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
@@ -88,7 +90,7 @@ public class BarrierLevelRenderer {
             var entity = mc.level.getEntity(id);
             boolean active = entity instanceof Player p ? DefensiveBarrierSpell.clientActive(p.getUUID())
                     : entity instanceof com.frieren.magic.entity.SpellCasterDummyEntity d && d.isDefensiveBarrierActive();
-            if (!active) LAST_INTEGRITY.remove(id);
+            if (!active) { LAST_INTEGRITY.remove(id); LAST_HOLES.remove(id); }
             return !active;
         });
         pulsePhase = (pulsePhase + dt * 1.8f) % ((float)(Math.PI * 2));
@@ -159,17 +161,20 @@ public class BarrierLevelRenderer {
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         int opened = OPENED.computeIfAbsent(player.getId(), id -> player.tickCount);
         float age = player.tickCount - opened + partialTick;
+        Long holes = LAST_HOLES.put(player.getId(), plane.broken());
         Float previous = LAST_INTEGRITY.put(player.getId(), integrity);
         for (var cell : BarrierPlane.CELLS) {
             float cx = cell.x(), cy = cell.y();
-            float presence = cell.presence(integrity);
-            if (previous != null && cell.presence(previous) > .35f && presence <= .35f && DETACHED_HEXES.size() < 96) {
+            float presence = plane.presence(cell);
+            if (previous != null && holes != null && (holes & cell.bit()) == 0 && cell.presence(previous) > .35f && presence <= .35f && DETACHED_HEXES.size() < 96) {
                 Vec3 offset = plane.right().scale(cx).add(plane.up().scale(cy));
                 DETACHED_HEXES.add(new DetachedHex(plane.center().add(offset),
                         plane.normal().add(offset.scale(.7)).add(0, .7, 0), yaw, pitch, cx * 120 + cy * 95));
             }
             if (presence <= .08f) continue;
             float wave = Math.max(0, 1 - Math.abs(age - (float)Math.hypot(cx, cy) * 1.5f - 1) / 2);
+            wave = Math.max(wave, SpellEffectRenderer.barrierPulse(
+                    plane.center().add(plane.right().scale(cx)).add(plane.up().scale(cy)), partialTick));
             int alpha = Math.min(255, (int)((223 + 14 * Mth.sin(pulsePhase + cy) + 32 * wave) * presence));
             drawHexCell(poseStack.last().pose(), consumer, cx, cy, 0, BarrierPlane.RADIUS, BarrierPlane.HEIGHT,
                     (int)(147 + wave * 105), 252, 255, alpha);
