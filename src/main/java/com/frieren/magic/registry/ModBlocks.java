@@ -1,6 +1,10 @@
 package com.frieren.magic.registry;
 
 import com.frieren.magic.FrierenMagic;
+import com.frieren.magic.block.ArchiveChest;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import java.util.function.Supplier;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.block.Block;
@@ -16,6 +20,14 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(FrierenMagic.MOD_ID);
+
+    public static final DeferredRegister<BlockEntityType<?>> STORAGE =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, FrierenMagic.MOD_ID);
+    public static final DeferredBlock<ArchiveChest> ARCHIVE_CHEST = BLOCKS.register("archive_chest",
+            () -> new ArchiveChest(BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.CHEST)));
+    public static final Supplier<BlockEntityType<ArchiveChest.Storage>> ARCHIVE_STORAGE =
+            STORAGE.register("archive_chest", () -> BlockEntityType.Builder.of(
+                    ArchiveChest.Storage::new, ARCHIVE_CHEST.get()).build(null));
 
     public static final DeferredBlock<DropExperienceBlock> MANA_CRYSTAL_ORE = BLOCKS.register("mana_crystal_ore",
             () -> new DropExperienceBlock(

@@ -11,6 +11,8 @@ uniform float GameTime;
 out vec4 vertexColor;
 out vec2 texCoord0;
 out vec3 viewPos;
+uniform vec3 BeamAxis;
+flat out vec3 viewAxis;
 out vec3 viewNormal;
 
 void main() {
@@ -28,6 +30,7 @@ void main() {
     vec4 mvPos = ModelViewMat * vec4(displacedPos, 1.0);
     gl_Position = ProjMat * mvPos;
     viewPos = mvPos.xyz;
+    viewAxis = normalize(mat3(ModelViewMat) * BeamAxis);
     viewNormal = normalize(mat3(ModelViewMat) * worldNormal);
     vertexColor = Color;
     texCoord0 = UV0;

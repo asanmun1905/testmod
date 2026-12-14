@@ -26,6 +26,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.LUNAR_BOOKMARK.get());
                         output.accept(ModItems.MIMIC_SPAWN_EGG.get());
                         output.accept(ModItems.ARCHIVE_MIMIC_SPAWN_EGG.get());
+                        output.accept(ModItems.ARCHIVE_CHEST.get());
                         output.accept(ModItems.ZOLTRAAK_SINGLE_CASTER_SPAWN_EGG.get());
                         output.accept(ModItems.ZOLTRAAK_RAPID_CASTER_SPAWN_EGG.get());
                         output.accept(ModItems.ZOLTRAAK_LARGE_CASTER_SPAWN_EGG.get());

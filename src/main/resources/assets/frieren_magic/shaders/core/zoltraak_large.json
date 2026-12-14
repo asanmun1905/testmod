@@ -14,6 +14,7 @@
         { "name": "GameTime", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "RimColor", "type": "float", "count": 3, "values": [ 0.91, 0.96, 1.0 ] },
         { "name": "GlowIntensity", "type": "float", "count": 1, "values": [ 1.35 ] },
+        { "name": "BeamAxis", "type": "float", "count": 3, "values": [ 0.0, 0.0, 1.0 ] },
         { "name": "ExpandProgress", "type": "float", "count": 1, "values": [ 1.0 ] }
     ]
 }

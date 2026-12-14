@@ -9,6 +9,7 @@ uniform float ExpandProgress;
 in vec4 vertexColor;
 in vec2 texCoord0;
 in vec3 viewPos;
+flat in vec3 viewAxis;
 in vec3 viewNormal;
 
 out vec4 fragColor;
@@ -38,7 +39,12 @@ void main() {
 
     vec3 N = normalize(viewNormal);
     vec3 V = normalize(-viewPos);
-    float ndotv = abs(dot(N, V));
+    // Evaluate the silhouette in the cross-section. An axial view would
+    // otherwise turn every radial normal into a grazing angle.
+    vec3 transverse = V - viewAxis * dot(V, viewAxis);
+    float side = length(transverse);
+    bool cap = abs(dot(N, viewAxis)) > 0.5;
+    float ndotv = cap || side < 0.001 ? 1.0 : abs(dot(N, transverse)) / side;
     float fresnel = clamp(1.0 - ndotv, 0.0, 1.0);
 
     float t = GameTime * 1200.0;
@@ -56,13 +62,12 @@ void main() {
     if (ExpandProgress < 0.98) {
         float frontZone = smoothstep(0.86, 0.98, texCoord0.x);
         float rings = smoothstep(0.75, 0.96, sin((1.0 - texCoord0.x) * 85.0 - t * 1.4) * 0.5 + 0.5);
-        frontCrest = frontZone * rings * 0.75;
+        frontCrest = frontZone * rings * edgeMask * 0.55;
     }
 
     // Silueta oscura con borde luminoso y crestas de expansión
     float rimAmount = clamp(fineRim + motes * 0.52 + frontCrest, 0.0, 1.0);
     vec3 col = mix(vec3(0.012, 0.009, 0.028), RimColor * clamp(GlowIntensity, 0.6, 2.0), rimAmount);
 
-    float tipFade = 1.0 - smoothstep(0.97, 1.0, texCoord0.x);
-    fragColor = vec4(col, fade * tipFade) * ColorModulator;
+    fragColor = vec4(col, fade) * ColorModulator;
 }

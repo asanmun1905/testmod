@@ -33,13 +33,6 @@ AON_META = {
     "rii":  {"gloss": "Riqueza / Metal", "effect": "ore_sense", "activation": "AUTO", "mana": 35.0, "learned": False, "sizeTo": "radius", "rotTo": "none"},
 }
 
-TOKEN_RE = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+)(?:[eE][-+]?\d+)?")
-
-
-def is_cmd(tok):
-    return len(tok) == 1 and tok.isalpha()
-
-
 def parse_transform(attr):
     if not attr:
         return 1.0, 0.0, 0.0, 1.0, 0.0, 0.0
@@ -62,134 +55,17 @@ def apply_tf(pt, tf):
     return (a * x + c * y + e, b * x + d * y + f)
 
 
-def sample_cubic(p0, p1, p2, p3, steps=12):
-    pts = []
-    for i in range(1, steps + 1):
-        t = i / steps
-        mt = 1.0 - t
-        x = mt**3 * p0[0] + 3 * mt**2 * t * p1[0] + 3 * mt * t**2 * p2[0] + t**3 * p3[0]
-        y = mt**3 * p0[1] + 3 * mt**2 * t * p1[1] + 3 * mt * t**2 * p2[1] + t**3 * p3[1]
-        pts.append((x, y))
-    return pts
-
-
-def sample_quad(p0, p1, p2, steps=10):
-    pts = []
-    for i in range(1, steps + 1):
-        t = i / steps
-        mt = 1.0 - t
-        x = mt**2 * p0[0] + 2 * mt * t * p1[0] + t**2 * p2[0]
-        y = mt**2 * p0[1] + 2 * mt * t * p1[1] + t**2 * p2[1]
-        pts.append((x, y))
-    return pts
-
-
 def parse_path_d(d_str):
-    tokens = TOKEN_RE.findall(d_str or "")
-    strokes = []
-    cur = []
-    cx, cy = 0.0, 0.0
-    sx, sy = 0.0, 0.0
-    last_ctrl = None
-    cmd = None
-    i = 0
-
-    def next_f():
-        nonlocal i
-        v = float(tokens[i])
-        i += 1
-        return v
-
-    while i < len(tokens):
-        if is_cmd(tokens[i]):
-            cmd = tokens[i]
-            i += 1
-            if cmd in ("Z", "z"):
-                if cur:
-                    cur.append((sx, sy))
-                    strokes.append(cur)
-                    cur = []
-                cx, cy = sx, sy
-                last_ctrl = None
-                continue
-        if cmd is None:
-            break
-
-        if cmd in ("M", "m"):
-            nx = next_f() + (cx if cmd == "m" else 0.0)
-            ny = next_f() + (cy if cmd == "m" else 0.0)
-            if len(cur) >= 2:
-                strokes.append(cur)
-            cur = [(nx, ny)]
-            cx, cy = nx, ny
-            sx, sy = nx, ny
-            cmd = "L" if cmd == "M" else "l"
-            last_ctrl = None
-        elif cmd in ("L", "l"):
-            nx = next_f() + (cx if cmd == "l" else 0.0)
-            ny = next_f() + (cy if cmd == "l" else 0.0)
-            cur.append((nx, ny))
-            cx, cy = nx, ny
-            last_ctrl = None
-        elif cmd in ("H", "h"):
-            nx = next_f() + (cx if cmd == "h" else 0.0)
-            cur.append((nx, cy))
-            cx = nx
-            last_ctrl = None
-        elif cmd in ("V", "v"):
-            ny = next_f() + (cy if cmd == "v" else 0.0)
-            cur.append((cx, ny))
-            cy = ny
-            last_ctrl = None
-        elif cmd in ("C", "c"):
-            rel = cmd == "c"
-            x1 = next_f() + (cx if rel else 0.0)
-            y1 = next_f() + (cy if rel else 0.0)
-            x2 = next_f() + (cx if rel else 0.0)
-            y2 = next_f() + (cy if rel else 0.0)
-            nx = next_f() + (cx if rel else 0.0)
-            ny = next_f() + (cy if rel else 0.0)
-            cur.extend(sample_cubic((cx, cy), (x1, y1), (x2, y2), (nx, ny)))
-            last_ctrl = (x2, y2)
-            cx, cy = nx, ny
-        elif cmd in ("S", "s"):
-            rel = cmd == "s"
-            x1 = (2 * cx - last_ctrl[0]) if last_ctrl else cx
-            y1 = (2 * cy - last_ctrl[1]) if last_ctrl else cy
-            x2 = next_f() + (cx if rel else 0.0)
-            y2 = next_f() + (cy if rel else 0.0)
-            nx = next_f() + (cx if rel else 0.0)
-            ny = next_f() + (cy if rel else 0.0)
-            cur.extend(sample_cubic((cx, cy), (x1, y1), (x2, y2), (nx, ny)))
-            last_ctrl = (x2, y2)
-            cx, cy = nx, ny
-        elif cmd in ("Q", "q"):
-            rel = cmd == "q"
-            x1 = next_f() + (cx if rel else 0.0)
-            y1 = next_f() + (cy if rel else 0.0)
-            nx = next_f() + (cx if rel else 0.0)
-            ny = next_f() + (cy if rel else 0.0)
-            cur.extend(sample_quad((cx, cy), (x1, y1), (nx, ny)))
-            last_ctrl = (x1, y1)
-            cx, cy = nx, ny
-        elif cmd in ("A", "a"):
-            rel = cmd == "a"
-            _rx, _ry, _rot, _laf, _sf = next_f(), next_f(), next_f(), next_f(), next_f()
-            nx = next_f() + (cx if rel else 0.0)
-            ny = next_f() + (cy if rel else 0.0)
-            # Aproximación por arco suave entre puntos
-            mx = (cx + nx) * 0.5
-            my = (cy + ny) * 0.5
-            cur.append((mx, my))
-            cur.append((nx, ny))
-            cx, cy = nx, ny
-            last_ctrl = None
-        else:
-            i += 1
-
-    if len(cur) >= 2:
-        strokes.append(cur)
-    return strokes
+    # Development dependency only: pip install svgpathtools
+    from svgpathtools import Line, parse_path
+    for path in parse_path(d_str).continuous_subpaths():
+        if not path:
+            continue
+        points = [path.start]
+        for segment in path:
+            steps = 1 if isinstance(segment, Line) else 24
+            points.extend(segment.point(i / steps) for i in range(1, steps + 1))
+        yield [(p.real, p.imag) for p in points]
 
 
 def extract_svg_strokes(svg_path):
@@ -198,13 +74,12 @@ def extract_svg_strokes(svg_path):
     strokes = []
 
     def walk(elem, tf):
-        cur_tf = parse_transform(elem.attrib.get("transform"))
-        # Composición simple de traslación
-        combined = (
-            cur_tf[0], cur_tf[1], cur_tf[2], cur_tf[3],
-            tf[4] + cur_tf[4], tf[5] + cur_tf[5]
-        )
         tag = elem.tag.split("}")[-1]
+        if tag in ("defs", "clipPath", "mask", "metadata", "symbol") or elem.get("display") == "none" or "display:none" in elem.get("style", "").replace(" ", ""):
+            return
+        a, b, c, d, x, y = tf
+        A, B, C, D, X, Y = parse_transform(elem.get("transform"))
+        combined = (a*A+c*B, b*A+d*B, a*C+c*D, b*C+d*D, a*X+c*Y+x, b*X+d*Y+y)
         if tag == "path":
             for s in parse_path_d(elem.attrib.get("d", "")):
                 strokes.append([apply_tf(p, combined) for p in s])
@@ -290,11 +165,17 @@ def normalize_strokes(strokes):
     scale = max(max_x - min_x, max_y - min_y, 1e-4) * 0.5
 
     norm = []
+    seen = set()
     for s in strokes:
         scaled = [((p[0] - cx) / scale, -(p[1] - cy) / scale) for p in s]
         simp = rdp_2d(scaled, 0.006)
         ns = [[round(p[0], 4), round(p[1], 4)] for p in simp]
-        if len(ns) >= 2:
+        # Some source layers repeat the same contour dozens of times. Match
+        # undirected segments, also when a closed path starts at a different vertex.
+        points = [(round(x, 3), round(y, 3)) for x, y in ns]
+        edges = frozenset((min(a, b), max(a, b)) for a, b in zip(points, points[1:]) if a != b)
+        if edges and edges not in seen:
+            seen.add(edges)
             norm.append(ns)
     return norm
 
@@ -312,6 +193,8 @@ def main():
     for svg_file in sorted(svg_dir.glob("*.svg")):
         raw_name = svg_file.stem.lower()
         aon_id = raw_name[4:] if raw_name.startswith("aon_") else raw_name
+        if aon_id.endswith("_prev"):
+            continue
         strokes = extract_svg_strokes(svg_file)
         norm = normalize_strokes(strokes)
         if not norm:
@@ -338,7 +221,11 @@ def main():
             "manaCost": meta["mana"],
             "requiresLearned": meta["learned"],
         }
-        (out_dir / f"{aon_id}.json").write_text(json.dumps(tpl, indent=2, ensure_ascii=False), encoding="utf-8")
+        target = out_dir / f"{aon_id}.json"
+        if target.exists():
+            tpl.update(json.loads(target.read_text(encoding="utf-8")))
+            tpl["strokes"] = norm
+        target.write_text(json.dumps(tpl, indent=2, ensure_ascii=False), encoding="utf-8")
         ids.append(aon_id)
 
     (out_dir / "index.json").write_text(json.dumps(sorted(ids), indent=2), encoding="utf-8")

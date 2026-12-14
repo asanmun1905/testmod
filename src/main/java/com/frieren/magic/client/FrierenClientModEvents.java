@@ -45,6 +45,8 @@ public class FrierenClientModEvents {
                     VollzanbelRenderer::new);
             event.registerEntityRenderer(ModEntities.CLOTHES_DISSOLVING_POTION_PROJECTILE.get(),
                     ThrownItemRenderer::new);
+            event.registerBlockEntityRenderer(com.frieren.magic.registry.ModBlocks.ARCHIVE_STORAGE.get(),
+                    com.frieren.magic.client.renderer.ArchiveChestRenderer::new);
             event.registerEntityRenderer(ModEntities.MIMIC.get(),
                     com.frieren.magic.client.renderer.MimicRenderer::new);
             event.registerEntityRenderer(ModEntities.ARCHIVE_MIMIC.get(),

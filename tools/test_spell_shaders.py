@@ -84,3 +84,21 @@ print(f"{len(programs)} programs linked, 7 materials and selective bloom passed"
 if len(sys.argv) > 1:
     from PIL import Image
     Image.frombytes("RGB",(w,h),result,"raw","RGB",0,-1).save(sys.argv[1])
+
+# A nearly axial camera used to wash out the whole trumpet. In view space
+# with the beam along Z, x>0 and y=0, X is radial and Y is tangent.
+probe = target(65, 65)
+probe.use()
+ctx.disable(gl.BLEND)
+large = programs["zoltraak_large"]
+large["BeamAxis"].value = (0, 0, 1)
+def sample_large(normal):
+    probe.clear()
+    color = tuple(.5 + .5*k for k in normal)
+    verts = [(x,y,-.95,0,0,*color,1) for y in (-1,1) for x in (-1,1)]
+    draw(large, verts, "3f 2f 4f", "Position", "UV0", "Color")
+    return probe.read(viewport=(35,32,1,1),components=3)
+assert max(sample_large((1,0,0))) < 12, "white beam core"
+assert min(sample_large((0,1,0))) > 180, "lost silhouette"
+assert max(sample_large((0,0,1))) < 12, "bright cap"
+print("Zoltraak grazing view: dark core, white edge and dark cap passed")

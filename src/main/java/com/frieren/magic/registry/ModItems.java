@@ -78,6 +78,9 @@ public class ModItems {
             () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
 
     // Bloques
+    public static final DeferredItem<BlockItem> ARCHIVE_CHEST =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ARCHIVE_CHEST);
+
     public static final DeferredItem<BlockItem> MANA_CRYSTAL_ORE = ITEMS.register("mana_crystal_ore",
             () -> new BlockItem(ModBlocks.MANA_CRYSTAL_ORE.get(), new Item.Properties()));
 

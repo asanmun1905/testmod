@@ -31,6 +31,7 @@ public class FrierenMagic {
 
         // Registrar Bloques (Minerales, cristal y flor de la luna azul)
         ModBlocks.BLOCKS.register(modEventBus);
+        ModBlocks.STORAGE.register(modEventBus);
 
         // Registrar Items (Báculos, grimorios, gemas y BlockItems)
         ModItems.ITEMS.register(modEventBus);

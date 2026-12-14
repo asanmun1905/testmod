@@ -106,10 +106,13 @@ public class MimicModel<T extends MimicEntity> extends EntityModel<T> {
     @Override
     public void prepareMobModel(T entity, float limbSwing, float limbSwingAmount, float partialTick) {
         super.prepareMobModel(entity, limbSwing, limbSwingAmount, partialTick);
-        float open = entity.getLidOpenAmount(partialTick);
+        setLid(entity.getLidOpenAmount(partialTick), true);
+    }
+
+    public void setLid(float open, boolean monster) {
         this.lid.xRot = -open * 1.35F;
 
-        boolean mouthVisible = open > 0.16F;
+        boolean mouthVisible = monster && open > 0.16F;
         this.upperMouth.visible = mouthVisible;
         this.lowerMouth.visible = mouthVisible;
         this.tongue.visible = mouthVisible;

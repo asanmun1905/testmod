@@ -196,8 +196,10 @@ public class FrierenShaders {
         return ZOLTRAAK_LARGE_RENDER_TYPE;
     }
 
-    public static void applyZoltraakLargeUniforms(float expandProgress) {
+    public static void applyZoltraakLargeUniforms(float expandProgress, net.minecraft.world.phys.Vec3 direction) {
         if (zoltraakLargeShader == null) return;
+        var axis = zoltraakLargeShader.getUniform("BeamAxis");
+        if (axis != null) axis.set((float) direction.x, (float) direction.y, (float) direction.z);
         setUniform1f(zoltraakLargeShader, "GlowIntensity", com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_GLOW_INTENSITY.get().floatValue());
         setUniform3fHex(zoltraakLargeShader, "RimColor", com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_RIM_COLOR.get(), 0.91f, 0.96f, 1.0f);
         setUniform1f(zoltraakLargeShader, "ExpandProgress", expandProgress);

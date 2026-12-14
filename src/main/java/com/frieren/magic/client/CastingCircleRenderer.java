@@ -141,6 +141,11 @@ public class CastingCircleRenderer {
         }
     }
 
+    // Keep the glyph just behind the opaque beam cap, with its rim outside the bell.
+    private static float largeRadius() {
+        return com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_BELL_RADIUS.get().floatValue() * 1.18f;
+    }
+
     private static void renderCirclePass(Minecraft mc, Vec3 camPos, PoseStack poseStack,
                                          VertexConsumer consumer, float partialTick, boolean bloom) {
         for (Player player : mc.level.players()) {
@@ -156,10 +161,8 @@ public class CastingCircleRenderer {
 
                     // Comprobar qué variante está activa (single, rapid, large)
                     String variant = "single";
-                    if (sustained != null) {
-                        if (sustained.contains("rapid")) variant = "rapid";
-                        else if (sustained.contains("large")) variant = "large";
-                    }
+                    if (activeSpell.contains("rapid")) variant = "rapid";
+                    else if (activeSpell.contains("large")) variant = "large";
 
                     if ("rapid".equals(variant)) {
                         // Rapid: solo se renderizan los círculos frontales que aparecen al disparar (ver abajo)
@@ -167,10 +170,10 @@ public class CastingCircleRenderer {
                         // Large: círculo mágico vertical blanco (~3.5 bloques de diámetro) a 2.5 bloques delante
                         Vec3 eyePos = player.getEyePosition(partialTick);
                         Vec3 look = player.getViewVector(partialTick).normalize();
-                        Vec3 pos = eyePos.add(look.scale(2.5));
+                        Vec3 pos = eyePos.add(look.scale(2.44));
                         float effectiveTicks = (useTicks + partialTick) * castSpeed;
                         float grow = Math.min(1.0f, effectiveTicks / 12.0f);
-                        float radius = (1.35f + grow * 0.45f) * (bloom ? 1.03f : 1.0f);
+                        float radius = (largeRadius() * (0.75f + grow * 0.25f)) * (bloom ? 1.03f : 1.0f);
 
                         poseStack.pushPose();
                         poseStack.translate(pos.x - camPos.x, pos.y - camPos.y, pos.z - camPos.z);
@@ -211,8 +214,8 @@ public class CastingCircleRenderer {
                 Vec3 eyePos = dummy.getEyePosition(partialTick);
                 Vec3 look = dummy.getViewVector(partialTick).normalize();
                 if ("zoltraak_large".equals(spellId)) {
-                    Vec3 pos = eyePos.add(look.scale(2.5));
-                    float radius = 1.80f * (bloom ? 1.03f : 1.0f);
+                    Vec3 pos = eyePos.add(look.scale(2.44));
+                    float radius = largeRadius() * (bloom ? 1.03f : 1.0f);
                     poseStack.pushPose();
                     poseStack.translate(pos.x - camPos.x, pos.y - camPos.y, pos.z - camPos.z);
                     poseStack.mulPose(new org.joml.Quaternionf().rotateTo(0f, 0f, 1f, (float) look.x, (float) look.y, (float) look.z));

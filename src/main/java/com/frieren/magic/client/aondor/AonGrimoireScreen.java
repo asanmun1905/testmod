@@ -2,7 +2,7 @@ package com.frieren.magic.client.aondor;
 
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.aondor.AonLoreRegistry;
-import com.frieren.magic.aondor.AonStroke;
+
 import com.frieren.magic.aondor.AonTemplate;
 import com.frieren.magic.aondor.AonTemplateRegistry;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -40,6 +40,8 @@ public class AonGrimoireScreen extends Screen {
     private final List<AonTemplate> allTemplates = new ArrayList<>();
     private final List<AonTemplate> filtered = new ArrayList<>();
     private int spreadPage = 0;
+    private int detailScroll;
+    private int scrollLimit;
     private AonTemplate selectedAon = null;
 
     private EditBox searchBox;
@@ -138,19 +140,23 @@ public class AonGrimoireScreen extends Screen {
         if (searchBox != null) searchBox.setVisible(!detail);
         if (backBtn != null) backBtn.visible = detail;
         if (setGuideBtn != null) setGuideBtn.visible = detail;
-        if (prevBtn != null) prevBtn.visible = !detail;
-        if (nextBtn != null) nextBtn.visible = !detail;
-        if (detail) {
-            if (prevBtn != null) prevBtn.visible = true;
-            if (nextBtn != null) nextBtn.visible = true;
-        }
+        prevBtn.setX((width - BOOK_W) / 2 + (detail ? 192 : 26));
+        detailScroll = 0;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (selectedAon == null) return super.mouseScrolled(x, y, horizontal, vertical);
+        detailScroll = Math.clamp(detailScroll - (int) Math.round(vertical * 18), 0, scrollLimit);
+        return true;
     }
 
     private void onPrevPressed() {
         if (selectedAon != null) {
-            int idx = allTemplates.indexOf(selectedAon);
-            if (idx > 0) selectedAon = allTemplates.get(idx - 1);
-            else if (!allTemplates.isEmpty()) selectedAon = allTemplates.get(allTemplates.size() - 1);
+            detailScroll = 0;
+            int idx = filtered.indexOf(selectedAon);
+            if (idx > 0) selectedAon = filtered.get(idx - 1);
+            else if (!filtered.isEmpty()) selectedAon = filtered.get(filtered.size() - 1);
         } else if (spreadPage > 0) {
             spreadPage--;
         }
@@ -158,9 +164,10 @@ public class AonGrimoireScreen extends Screen {
 
     private void onNextPressed() {
         if (selectedAon != null) {
-            int idx = allTemplates.indexOf(selectedAon);
-            if (idx >= 0 && idx + 1 < allTemplates.size()) selectedAon = allTemplates.get(idx + 1);
-            else if (!allTemplates.isEmpty()) selectedAon = allTemplates.get(0);
+            detailScroll = 0;
+            int idx = filtered.indexOf(selectedAon);
+            if (idx >= 0 && idx + 1 < filtered.size()) selectedAon = filtered.get(idx + 1);
+            else if (!filtered.isEmpty()) selectedAon = filtered.get(0);
         } else {
             int totalPages = Math.max(1, (int) Math.ceil(filtered.size() / (double) PER_SPREAD));
             if (spreadPage + 1 < totalPages) spreadPage++;
@@ -259,7 +266,7 @@ public class AonGrimoireScreen extends Screen {
             }
 
             // Dibujo del Aon arriba
-            drawAonVector(g, tpl, cx + 6, cy + 3, cw - 12, 34, 1);
+            ink.draw(g, tpl, cx + 6, cy + 3, 34);
 
             // Nombre abajo
             String name = cap(tpl.id());
@@ -284,7 +291,7 @@ public class AonGrimoireScreen extends Screen {
         int boxS = 110;
         g.fill(boxX, boxY, boxX + boxS, boxY + boxS, 0x1A5A3E1B);
         g.renderOutline(boxX, boxY, boxS, boxS, 0x66705025);
-        drawAonVector(g, tpl, boxX + 8, boxY + 8, boxS - 16, boxS - 16, 2);
+        ink.draw(g, tpl, boxX + 8, boxY + 8, boxS - 16);
 
         int lvl = AonDrawSession.getMasteryLevel(tpl.id());
         String mast = "Maestría: Nivel " + lvl + "/5";
@@ -296,12 +303,25 @@ public class AonGrimoireScreen extends Screen {
         int maxW = 142;
 
         AonLoreRegistry.AonEntryInfo info = AonLoreRegistry.get(tpl);
+        int top = ry;
+        int bottom = by + BOOK_H - 54;
+        g.enableScissor(rx, top, rx + maxW, bottom);
+        ry -= detailScroll;
         ry = drawSection(g, "Significado", tpl.gloss(), rx, ry, maxW, 0x221408, 0x4A3018);
         ry = drawSection(g, "Efecto", info.effectDesc(), rx, ry + 4, maxW, 0x1A3B5C, 0x2C2418);
         ry = drawSection(g, "Sinergia", info.modSynergy(), rx, ry + 4, maxW, 0x5A2E6B, 0x3B283E);
         ry = drawSection(g, "Historia", info.loreDesc(), rx, ry + 4, maxW, 0x5C3D1E, 0x3A2815);
 
-        String tech = "Trazos: " + tpl.strokes().size() + " | Modo: " + tpl.activationMode().name();
+        g.disableScissor();
+        scrollLimit = Math.max(0, ry + detailScroll - bottom);
+        if (scrollLimit > 0) {
+            int thumb = Math.max(10, (bottom - top) * (bottom - top) / (bottom - top + scrollLimit));
+            int y = top + detailScroll * (bottom - top - thumb) / scrollLimit;
+            g.fill(rx + maxW + 2, top, rx + maxW + 4, bottom, 0x443B2613);
+            g.fill(rx + maxW + 2, y, rx + maxW + 4, y + thumb, 0xFF754719);
+        }
+        String tech = tpl.strokes().size() + " trazos · " +
+                (tpl.activationMode() == AonTemplate.ActivationMode.AUTO ? "Auto" : "Tocar centro");
         g.drawString(this.font, tech, rx, by + BOOK_H - 48, 0x665038, false);
     }
 
@@ -310,71 +330,18 @@ public class AonGrimoireScreen extends Screen {
         y += 10;
         List<FormattedCharSequence> lines = this.font.split(Component.literal(body), maxW);
         for (FormattedCharSequence line : lines) {
-            if (y > this.height / 2 + BOOK_H / 2 - 58) break;
             g.drawString(this.font, line, x, y, bCol, false);
             y += 9;
         }
         return y;
     }
 
-    private static void drawAonVector(GuiGraphics g, AonTemplate tpl, int x, int y, int w, int h, int thickness) {
-        float minU = Float.MAX_VALUE, maxU = -Float.MAX_VALUE;
-        float minV = Float.MAX_VALUE, maxV = -Float.MAX_VALUE;
-        for (var poly : tpl.strokes()) {
-            for (AonStroke.Pt p : poly) {
-                if (p.u() < minU) minU = p.u();
-                if (p.u() > maxU) maxU = p.u();
-                if (p.v() < minV) minV = p.v();
-                if (p.v() > maxV) maxV = p.v();
-            }
-        }
-        if (tpl.chasmU0() < minU) minU = tpl.chasmU0();
-        if (tpl.chasmU1() < minU) minU = tpl.chasmU1();
-        if (tpl.chasmU0() > maxU) maxU = tpl.chasmU0();
-        if (tpl.chasmU1() > maxU) maxU = tpl.chasmU1();
-        if (tpl.chasmV0() < minV) minV = tpl.chasmV0();
-        if (tpl.chasmV1() < minV) minV = tpl.chasmV1();
-        if (tpl.chasmV0() > maxV) maxV = tpl.chasmV0();
-        if (tpl.chasmV1() > maxV) maxV = tpl.chasmV1();
+    private final AonPageInk ink = new AonPageInk();
 
-        float span = Math.max(0.2f, Math.max(maxU - minU, maxV - minV));
-        float cx = (minU + maxU) * 0.5f;
-        float cy = (minV + maxV) * 0.5f;
-        float scale = Math.min(w, h) / span;
-        float midX = x + w * 0.5f;
-        float midY = y + h * 0.5f;
-
-        for (var poly : tpl.strokes()) {
-            for (int i = 1; i < poly.size(); i++) {
-                AonStroke.Pt a = poly.get(i - 1);
-                AonStroke.Pt b = poly.get(i);
-                int x0 = Math.round(midX + (a.u() - cx) * scale);
-                int y0 = Math.round(midY - (a.v() - cy) * scale);
-                int x1 = Math.round(midX + (b.u() - cx) * scale);
-                int y1 = Math.round(midY - (b.v() - cy) * scale);
-                drawLine(g, x0, y0, x1, y1, thickness, 0xFF1A2B4C);
-            }
-        }
-
-        int cx0 = Math.round(midX + (tpl.chasmU0() - cx) * scale);
-        int cy0 = Math.round(midY - (tpl.chasmV0() - cy) * scale);
-        int cx1 = Math.round(midX + (tpl.chasmU1() - cx) * scale);
-        int cy1 = Math.round(midY - (tpl.chasmV1() - cy) * scale);
-        drawLine(g, cx0, cy0, cx1, cy1, Math.max(1, thickness), 0xFFB88014);
-    }
-
-    private static void drawLine(GuiGraphics g, int x0, int y0, int x1, int y1, int thickness, int color) {
-        int dx = Math.abs(x1 - x0);
-        int dy = Math.abs(y1 - y0);
-        int steps = Math.max(1, Math.max(dx, dy));
-        int r0 = thickness / 2;
-        int r1 = Math.max(1, thickness - r0);
-        for (int i = 0; i <= steps; i++) {
-            float t = i / (float) steps;
-            int px = Math.round(x0 + (x1 - x0) * t);
-            int py = Math.round(y0 + (y1 - y0) * t);
-            g.fill(px - r0, py - r0, px + r1, py + r1, color);
-        }
+    @Override
+    public void removed() {
+        ink.clear();
+        super.removed();
     }
 
     private static String cap(String s) {

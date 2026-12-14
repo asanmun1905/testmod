@@ -1158,7 +1158,6 @@ public class SpellEffectRenderer {
 
         // 1B. ZOLTRAAK LARGE (cintura + ondas vivas + contorno irregular + motas sutiles + ciclo de vida)
         var zoltraakLargeType = com.frieren.magic.client.FrierenShaders.getZoltraakLargeRenderType();
-        VertexConsumer zoltraakLargeConsumer = bufferSource.getBuffer(zoltraakLargeType);
         float chargeSec = com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_CHARGE_SEC.get().floatValue();
         float expandSpeed = com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_EXPAND_SPEED.get().floatValue();
         for (CasterEntry entry : activeCasters) {
@@ -1189,7 +1188,8 @@ public class SpellEffectRenderer {
             Vec3 curEnd = start.add(look.scale(curLen));
 
             if (caster instanceof Player) LAST_BEAM.put(caster.getUUID(), new BeamFrame(start, curEnd));
-            com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(expandProgress);
+            com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(expandProgress, look);
+            VertexConsumer zoltraakLargeConsumer = bufferSource.getBuffer(zoltraakLargeType);
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
@@ -1199,6 +1199,7 @@ public class SpellEffectRenderer {
                 drawDebugOriginAxes(zoltraakLargeConsumer, mat, start, camPos);
             }
             poseStack.popPose();
+            bufferSource.endBatch(zoltraakLargeType);
         }
         for (ActiveVfx vfx : ACTIVE_EFFECTS) {
             if (!"zoltraak_large".equals(vfx.spellId) && !"zoltraak_large_retract".equals(vfx.spellId)) continue;
@@ -1222,15 +1223,16 @@ public class SpellEffectRenderer {
                 alphaMult = progress > 0.78f ? 1.0f - ((progress - 0.78f) / 0.22f) : 1.0f;
                 curEnd = vfx.start.lerp(vfx.end, Math.max(0.25f, expandProg));
             }
-            com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(expandProg);
+            com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(expandProg, look);
+            VertexConsumer zoltraakLargeConsumer = bufferSource.getBuffer(zoltraakLargeType);
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
             drawZoltraakLargeTrumpet(zoltraakLargeConsumer, mat, vfx.start, curEnd, look,
                     1.0f, alphaMult, timeSec, expandProg < 0.98f);
             poseStack.popPose();
+            bufferSource.endBatch(zoltraakLargeType);
         }
-        bufferSource.endBatch(zoltraakLargeType);
 
         // 2. VOLLZANBEL — Cono 3D cel-shaded en 2 pasadas (A oscura sin glow + B roja aditiva con pulso)
         renderVollzanbelPass(bufferSource, mc, poseStack, camPos, partialTick, false);

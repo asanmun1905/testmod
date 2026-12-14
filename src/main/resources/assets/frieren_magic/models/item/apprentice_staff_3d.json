@@ -271,9 +271,9 @@
   "display": {
     "firstperson_righthand": {
       "rotation": [
-        0,
-        -38,
-        18
+        -16,
+        78,
+        10
       ],
       "translation": [
         0.75,
@@ -288,9 +288,9 @@
     },
     "firstperson_lefthand": {
       "rotation": [
-        0,
-        38,
-        -18
+        -16,
+        78,
+        10
       ],
       "translation": [
         0.75,

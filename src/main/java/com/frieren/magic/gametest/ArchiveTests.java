@@ -23,6 +23,23 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class ArchiveTests {
     @GameTest(template = "archive_test")
+    public static void archiveStorage(GameTestHelper helper) {
+        var id = ResourceLocation.fromNamespaceAndPath(FrierenMagic.MOD_ID, "archive_chest");
+        helper.assertTrue(helper.getLevel().getRecipeManager().byKey(id).isPresent(), "Missing chest recipe");
+        var pos = new net.minecraft.core.BlockPos(1, 1, 1);
+        helper.setBlock(pos, com.frieren.magic.registry.ModBlocks.ARCHIVE_CHEST.get());
+        var chest = (com.frieren.magic.block.ArchiveChest.Storage) helper.getBlockEntity(pos);
+        helper.assertTrue(chest.getContainerSize() == 27, "Wrong capacity");
+        chest.setItem(26, ModItems.LUNAR_BOOKMARK.get().getDefaultInstance());
+        var registry = helper.getLevel().registryAccess();
+        var copy = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(chest.getBlockPos(),
+                chest.getBlockState(), chest.saveWithFullMetadata(registry), registry);
+        helper.assertTrue(copy instanceof com.frieren.magic.block.ArchiveChest.Storage restored
+                && restored.getItem(26).is(ModItems.LUNAR_BOOKMARK.get()), "Archive lost contents");
+        helper.succeed();
+    }
+
+    @GameTest(template = "archive_test")
     public static void archiveRewards(GameTestHelper helper) {
         var level = helper.getLevel();
         var recipe = ResourceLocation.fromNamespaceAndPath(FrierenMagic.MOD_ID, "lunar_bookmark");
