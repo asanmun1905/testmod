@@ -593,6 +593,14 @@ public class SpellEffectRenderer {
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
 
+        boolean bursts = !ACTIVE_EFFECTS.isEmpty() || !SUSTAINED_CASTS.isEmpty()
+                || com.frieren.magic.client.ClientAccess.hasActiveDoom()
+                || com.frieren.magic.client.ClientAccess.hasActiveNephtear()
+                || com.frieren.magic.client.ClientAccess.hasActiveWaldgose()
+                || (com.frieren.magic.client.ClientAccess.hasActiveCatastravia()
+                    && !com.frieren.magic.ModConfig.CATASTRAVIA_BLOOM_DISABLED.get());
+        boolean captured = bursts && FrierenBloomPipeline.captureScene();
+
         VertexConsumer emissive = bufferSource.getBuffer(EMISSIVE_TYPE);
         renderAllPass(emissive, poseStack, camPos, partialTick, false);
         renderSustainedPass(emissive, mc, poseStack, camPos, partialTick, false);
@@ -604,7 +612,8 @@ public class SpellEffectRenderer {
         bufferSource.endBatch(ADDITIVE_TYPE);
 
         // Custom GLSL Shader passes for all world-space spells (Zoltraak, Vollzanbel, Judradjim, Black Hole, Reelseiden, Waldgose, Sorganeil)
-        if (!SUSTAINED_CASTS.isEmpty() || !collectActiveCasters(mc.level).isEmpty()) {
+        if (!SUSTAINED_CASTS.isEmpty() || !collectActiveCasters(mc.level).isEmpty()
+                || hasActiveEffect("zoltraak_large") || hasActiveEffect("zoltraak_large_retract")) {
             renderSustainedShaderPass(bufferSource, mc, poseStack, camPos, partialTick);
         }
 
@@ -679,6 +688,23 @@ public class SpellEffectRenderer {
         if (!ACTIVE_EFFECTS.isEmpty() || com.frieren.magic.client.ClientAccess.hasActiveWaldgose()) {
             renderActiveEffectsShaderPass(bufferSource, poseStack, camPos, partialTick);
         }
+        var material = com.frieren.magic.client.FrierenShaders.spellMaterial();
+        if (material != null && (!ACTIVE_EFFECTS.isEmpty() || com.frieren.magic.client.ClientFlightHandler.hasFlyingPlayers())) {
+            var batch = new SpellMaterials(bufferSource.getBuffer(material), poseStack.last().pose(), camPos);
+            for (var fx : ACTIVE_EFFECTS) {
+                String kind = fx.spellId.startsWith("barrier_hit_") ? "barrier_hit" : fx.spellId;
+                batch.effect(kind, fx.start, fx.end, fx.radius, (fx.ageTicks + partialTick) / fx.durationTicks);
+            }
+            for (Player player : mc.level.players()) {
+                if (com.frieren.magic.client.ClientFlightHandler.isFlying(player.getUUID())) {
+                    Vec3 velocity = player.position().subtract(player.xOld, player.yOld, player.zOld);
+                    if (velocity.lengthSqr() < 9) batch.flight(player.getPosition(partialTick), velocity,
+                            (player.tickCount + partialTick) / 20.0);
+                }
+            }
+            bufferSource.endBatch(material);
+        }
+        if (captured) FrierenBloomPipeline.compositeSpells();
     }
 
     private static void renderDoomStagesPass(MultiBufferSource.BufferSource bufferSource, Minecraft mc,
@@ -1940,7 +1966,10 @@ public class SpellEffectRenderer {
                 case "jilwer" -> renderJilwer(consumer, mat, vfx, progress, fade, additive);
                 case "himmelsnacht" -> renderHimmelsnacht(consumer, mat, vfx, progress, fade, additive);
                 case "goldenherz" -> renderGoldenherz(consumer, mat, vfx, progress, fade, additive);
-                case "flower_bed" -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 255, 160, 210, additive);
+                case "flower_bed" -> {
+                    if (com.frieren.magic.client.FrierenShaders.spellMaterial() == null)
+                        renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 255, 160, 210, additive);
+                }
                 case "bronze_cleansing", "rust_clean" -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 255, 195, 90, additive);
                 case "mimic_detection" -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 235, 75, 75, additive);
                 case "see_through" -> {
@@ -2145,8 +2174,10 @@ public class SpellEffectRenderer {
         int alpha = (int) (220 * fade);
         if (alpha <= 4) return;
 
-        for (int i = 0; i < 4; i++) {
-            Vec3 ringPos = vfx.start.add(fwd.scale(i * 1.1));
+        boolean trails = com.frieren.magic.client.FrierenShaders.spellMaterial() != null;
+        if (trails && !additive) return;
+        for (int i = 0; i < (trails ? 2 : 4); i++) {
+            Vec3 ringPos = vfx.start.add(fwd.scale(i * (trails ? 3.4 : 1.1)));
             float ringR = 0.55f + i * 0.18f + progress * 0.4f;
             drawOrientedRing3D(consumer, mat, ringPos, fwd, ringR, 0.12f, 18,
                     150, 240, 255, (int) (alpha * (1.0f - i * 0.15f)));

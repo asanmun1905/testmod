@@ -8,6 +8,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public class ModConfig {
 
     public static final ModConfigSpec SPEC;
+    public static final ModConfigSpec.BooleanValue SPELL_MATERIALS;
+    public static final ModConfigSpec.DoubleValue SPELL_BLOOM;
 
     // ─── Vollzanbel: Gameplay ───
     public static final ModConfigSpec.DoubleValue VOLLZANBEL_RANGE;
@@ -160,6 +162,13 @@ public class ModConfig {
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+
+        b.push("spellVisuals");
+        SPELL_MATERIALS = b.comment("Materiales GLSL de pétalos, estelas, hielo y destellos.")
+                .define("proceduralMaterials", true);
+        SPELL_BLOOM = b.comment("Intensidad del halo selectivo de Frieren. Cero desactiva la captura.")
+                .defineInRange("selectiveBloom", 0.38, 0.0, 1.0);
+        b.pop();
 
         b.push("vollzanbel");
 

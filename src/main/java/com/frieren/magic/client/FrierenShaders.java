@@ -20,6 +20,14 @@ import java.util.function.Supplier;
 @OnlyIn(Dist.CLIENT)
 public class FrierenShaders {
 
+    private static ShaderInstance spellMaterialShader;
+    private static final RenderType SPELL_MATERIAL = createShaderRenderType(
+            "frieren_spell_material", () -> spellMaterialShader, RenderStateShard.ADDITIVE_TRANSPARENCY);
+
+    public static RenderType spellMaterial() {
+        return spellMaterialShader != null && com.frieren.magic.ModConfig.SPELL_MATERIALS.get() ? SPELL_MATERIAL : null;
+    }
+
     private static ShaderInstance zoltraakBeamShader;
     private static ShaderInstance zoltraakLargeShader;
     private static ShaderInstance reelseidenSlashShader;
@@ -131,6 +139,8 @@ public class FrierenShaders {
     }
 
     public static void onRegisterShaders(RegisterShadersEvent event) {
+        spellMaterialShader = null;
+        registerCoreShader(event, "spell_material", DefaultVertexFormat.POSITION_TEX_COLOR, s -> spellMaterialShader = s);
         registerCoreShader(event, "zoltraak_beam", DefaultVertexFormat.POSITION_TEX_COLOR, s -> zoltraakBeamShader = s);
         registerCoreShader(event, "zoltraak_large", DefaultVertexFormat.POSITION_TEX_COLOR, s -> zoltraakLargeShader = s);
         registerCoreShader(event, "reelseiden_slash", DefaultVertexFormat.POSITION_TEX_COLOR, s -> reelseidenSlashShader = s);

@@ -1,0 +1,86 @@
+"""Run from the repo with Python, ModernGL and Mesa EGL. Optional PNG requires Pillow."""
+import json
+from pathlib import Path
+import struct
+import sys
+
+import moderngl as gl
+
+ROOT = Path(__file__).resolve().parents[1] / "src/main/resources/assets/frieren_magic/shaders/core"
+ctx = gl.create_standalone_context(backend="egl", require=320)
+programs = {}
+for path in sorted(ROOT.glob("*.json")):
+    meta = json.loads(path.read_text())
+    def shader(key):
+        return (ROOT / (meta[key].split(":")[-1] + "." + key[0] + "sh")).read_text()
+    program = ctx.program(vertex_shader=shader("vertex"), fragment_shader=shader("fragment"))
+    for uniform in meta["uniforms"]:
+        if uniform["name"] in program:
+            values = uniform["values"]
+            program[uniform["name"]].value = values[0] if len(values) == 1 else tuple(values)
+    programs[path.stem] = program
+
+def target(w, h):
+    texture = ctx.texture((w, h), 4)
+    texture.repeat_x = texture.repeat_y = False
+    return ctx.framebuffer([texture])
+
+def draw(program, vertices, layout, *names):
+    data = b"".join(struct.pack(f"{len(v)}f", *v) for v in vertices)
+    buf = ctx.buffer(data)
+    vao = ctx.vertex_array(program, [(buf, layout, *names)])
+    vao.render(gl.TRIANGLE_STRIP)
+    vao.release()
+    buf.release()
+
+def filter_pass(src, dst, before=None, intensity=None):
+    dst.use()
+    prog = programs["bloom_down" if intensity is None else "bloom_up"]
+    prog["TexelSize"].value = (1/src.width, 1/src.height)
+    src.color_attachments[0].use(0)
+    prog["DiffuseSampler"].value = 0
+    if intensity is None:
+        (before if before is not None else src).color_attachments[0].use(1)
+        prog["BeforeSpells"].value = 1
+        prog["Prefilter"].value = 2 if before is not None else 0
+        prog["BloomBoost"].value = 1.6
+    else:
+        prog["BloomIntensity"].value = intensity
+    draw(prog, [(x,y,0,(x+1)/2,(y+1)/2) for y in (-1,1) for x in (-1,1)],
+         "3f 2f", "Position", "UV0")
+
+w, h = 1120, 192
+scene, before = target(w,h), target(w,h)
+mips = [target(w//k,h//k) for k in (2,4,8)]
+for surface in [scene, before]:
+    surface.clear(0.94, 0.97, 1, 1)
+filter_pass(scene, mips[0], before)
+assert not any(mips[0].read(components=3)), "Unchanged daylight contributed to the halo"
+for surface in [scene, before]:
+    surface.clear(0.035,0.055,0.105,1)
+scene.use()
+ctx.enable(gl.BLEND)
+ctx.blend_func = gl.ONE, gl.ONE
+for i, rgb in enumerate([0x74deff,0xffb6d2,0xffc356,0x74deff,0xffdb94,0x74deff,0xb5edff]):
+    color = tuple(((rgb >> shift) & 255)/255 for shift in (16,8,0))
+    verts = [((160*i+80+71*x)*2/w-1,y*(0.26 if i==0 else 0.76),0,
+              2*i+(x+1)/2,(y+1)/2,*color,0.94) for y in (-1,1) for x in (-1,1)]
+    draw(programs["spell_material"], verts, "3f 2f 4f", "Position", "UV0", "Color")
+    assert max(scene.read(viewport=(160*i,0,160,h),components=3)) > 100, i
+ctx.disable(gl.BLEND)
+filter_pass(scene,mips[0],before)
+assert max(mips[0].read(components=3)) > 60
+filter_pass(mips[0],mips[1])
+filter_pass(mips[1],mips[2])
+filter_pass(mips[2],mips[1],intensity=1)
+filter_pass(mips[1],mips[0],intensity=1)
+ctx.enable(gl.BLEND)
+raw = scene.read(components=3)
+filter_pass(mips[0],scene,intensity=0.38)
+result = scene.read(components=3)
+assert sum(result) > sum(raw)
+assert ctx.error == "GL_NO_ERROR"
+print(f"{len(programs)} programs linked, 7 materials and selective bloom passed")
+if len(sys.argv) > 1:
+    from PIL import Image
+    Image.frombytes("RGB",(w,h),result,"raw","RGB",0,-1).save(sys.argv[1])

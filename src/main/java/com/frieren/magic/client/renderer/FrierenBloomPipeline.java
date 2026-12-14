@@ -33,6 +33,53 @@ public class FrierenBloomPipeline {
     private static int cachedW = -1;
     private static int cachedH = -1;
 
+    // Restrict the difference pass to our own draw calls. Skip alternate shader-pack targets.
+    static boolean captureScene() {
+        if (com.frieren.magic.ModConfig.SPELL_BLOOM.get() <= 0 || FrierenShaders.getBloomDownShader() == null
+                || FrierenShaders.getBloomUpShader() == null) return false;
+        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+        if (main.width < 8 || main.height < 8 || org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING) != main.frameBufferId) return false;
+        ensureTargets(main.width, main.height);
+        GlStateManager._glBindFramebuffer(36008, main.frameBufferId);
+        GlStateManager._glBindFramebuffer(36009, sceneCopy.frameBufferId);
+        GlStateManager._glBlitFrameBuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height, 16384, 9728);
+        main.bindWrite(true);
+        return true;
+    }
+
+    static void compositeSpells() {
+        RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+        if (org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_FRAMEBUFFER_BINDING) != main.frameBufferId) return;
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        try {
+            bloom(main, FrierenShaders.getBloomDownShader(), FrierenShaders.getBloomUpShader(),
+                    new Matrix4f().setOrtho(0, 1, 0, 1, -1, 1), new Matrix4f(), true);
+        } finally {
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
+            RenderSystem.enableCull();
+            RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
+            main.bindWrite(true);
+        }
+    }
+
+    private static void bloom(RenderTarget main, ShaderInstance down, ShaderInstance up,
+                              Matrix4f ortho, Matrix4f identity, boolean selective) {
+        float intensity = selective ? com.frieren.magic.ModConfig.SPELL_BLOOM.get().floatValue() : 0.36f;
+        RenderSystem.disableBlend();
+        runDownsample(down, main.getColorTextureId(), main.width, main.height, mip0, selective ? 2 : 1, 0.88f, selective ? 1.6f : 0.9f, ortho, identity);
+        runDownsample(down, mip0.getColorTextureId(), mip0.width, mip0.height, mip1, 0, 0, 1, ortho, identity);
+        runDownsample(down, mip1.getColorTextureId(), mip1.width, mip1.height, mip2, 0, 0, 1, ortho, identity);
+        runUpsample(up, mip2.getColorTextureId(), mip2.width, mip2.height, mip1, 1, ortho, identity);
+        runUpsample(up, mip1.getColorTextureId(), mip1.width, mip1.height, mip0, 1, ortho, identity);
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
+        runUpsample(up, mip0.getColorTextureId(), mip0.width, mip0.height, main, intensity, ortho, identity);
+    }
+
     @SubscribeEvent
     public static void onAfterLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) {
@@ -83,22 +130,7 @@ public class FrierenBloomPipeline {
             // Bloom limpio con umbral alto SOLO para las líneas luminosas de AonDor (sin lavar el cielo/pantalla)
             if (com.frieren.magic.client.aondor.AonDrawSession.hasStrokes()
                     || com.frieren.magic.client.aondor.AonClientDrafts.hasAnyRenderable()) {
-                float threshold = 0.88f;
-                float boost = 0.90f;
-                float compositeIntensity = 0.36f;
-
-                RenderSystem.disableBlend();
-                runDownsample(downShader, mainTarget.getColorTextureId(), w, h, mip0, true, threshold, boost, ortho, identity);
-                runDownsample(downShader, mip0.getColorTextureId(), mip0.width, mip0.height, mip1, false, threshold, boost, ortho, identity);
-                runDownsample(downShader, mip1.getColorTextureId(), mip1.width, mip1.height, mip2, false, threshold, boost, ortho, identity);
-
-                runUpsample(upShader, mip2.getColorTextureId(), mip2.width, mip2.height, mip1, 1.0f, ortho, identity);
-                runUpsample(upShader, mip1.getColorTextureId(), mip1.width, mip1.height, mip0, 1.0f, ortho, identity);
-
-                mainTarget.bindWrite(true);
-                RenderSystem.enableBlend();
-                RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE);
-                runUpsample(upShader, mip0.getColorTextureId(), mip0.width, mip0.height, mainTarget, compositeIntensity, ortho, identity);
+                bloom(mainTarget, downShader, upShader, ortho, identity, false);
             }
 
             // 5. IMPACT FRAMES DE DOOM (negativo + flash blanco a ~12fps, máx 3/s)
@@ -237,15 +269,17 @@ public class FrierenBloomPipeline {
     }
 
     private static void runDownsample(ShaderInstance shader, int srcTexId, int srcW, int srcH,
-                                      RenderTarget dst, boolean prefilter, float threshold, float boost,
+                                      RenderTarget dst, int prefilter, float threshold, float boost,
                                       Matrix4f ortho, Matrix4f identity) {
         dst.bindWrite(true);
         RenderSystem.setShader(() -> shader);
         RenderSystem.setShaderTexture(0, srcTexId);
+        shader.setSampler("DiffuseSampler", srcTexId);
         var texelUniform = shader.getUniform("TexelSize");
         if (texelUniform != null) texelUniform.set(1.0f / srcW, 1.0f / srcH);
+        shader.setSampler("BeforeSpells", sceneCopy.getColorTextureId());
         var preUniform = shader.getUniform("Prefilter");
-        if (preUniform != null) preUniform.set(prefilter ? 1.0f : 0.0f);
+        if (preUniform != null) preUniform.set((float) prefilter);
         var thrUniform = shader.getUniform("BloomThreshold");
         if (thrUniform != null) thrUniform.set(threshold);
         var boostUniform = shader.getUniform("BloomBoost");
@@ -258,6 +292,7 @@ public class FrierenBloomPipeline {
         dst.bindWrite(true);
         RenderSystem.setShader(() -> shader);
         RenderSystem.setShaderTexture(0, srcTexId);
+        shader.setSampler("DiffuseSampler", srcTexId);
         var texelUniform = shader.getUniform("TexelSize");
         if (texelUniform != null) texelUniform.set(1.0f / srcW, 1.0f / srcH);
         var intUniform = shader.getUniform("BloomIntensity");
@@ -294,7 +329,7 @@ public class FrierenBloomPipeline {
         sceneCopy = new TextureTarget(w, h, false, Minecraft.ON_OSX);
         sceneCopy.setFilterMode(9729);
         mip0 = new TextureTarget(Math.max(4, w / 2), Math.max(4, h / 2), false, Minecraft.ON_OSX);
-        mip1 = new TextureTarget(Math.max(2, w / 4), Math.max(2, w / 4), false, Minecraft.ON_OSX);
+        mip1 = new TextureTarget(Math.max(2, w / 4), Math.max(2, h / 4), false, Minecraft.ON_OSX);
         mip2 = new TextureTarget(Math.max(1, w / 8), Math.max(1, h / 8), false, Minecraft.ON_OSX);
         mip0.setFilterMode(9729); // GL_LINEAR
         mip1.setFilterMode(9729);
