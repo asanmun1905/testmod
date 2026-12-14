@@ -4,6 +4,9 @@ import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.client.ClientWizardData;
 import com.frieren.magic.client.ModKeyBindings;
 import com.frieren.magic.network.StudySpellPacket;
+import com.frieren.magic.mana.StudyTiming;
+import com.frieren.magic.item.GrimoireItem;
+import com.frieren.magic.registry.ModItems;
 import com.frieren.magic.registry.ModSpells;
 import com.frieren.magic.spell.Spell;
 import net.minecraft.ChatFormatting;
@@ -28,6 +31,7 @@ public class GrimoireStudyScreen extends Screen {
     private final boolean offHand;
     private final int studyTicks;
     private boolean interrupted;
+    private boolean bookmarked;
     private float studyProgress;
     private boolean isChanneling;
     private int left;
@@ -53,6 +57,7 @@ public class GrimoireStudyScreen extends Screen {
                 FrierenMagic.MOD_ID, "grimoire_" + spellId));
         bookIcon = new ItemStack(item == Items.AIR ? Items.BOOK : item);
 
+        bookmarked = item instanceof GrimoireItem book && studyTicks < book.getStudyTicksRequired();
         boolean known = studyProgress >= 100 || ClientWizardData.getUnlockedSpells().contains(spellId);
         if (known) {
             studyProgress = 100.0f;
@@ -128,45 +133,63 @@ public class GrimoireStudyScreen extends Screen {
 
         Component name = FrierenUi.spellName(spellId).copy().withStyle(ChatFormatting.BOLD);
         g.renderItem(bookIcon, x, top + 31);
-        g.drawWordWrap(font, name, x + 23, top + 32, contentWidth - 23, INK);
-
-        Spell spell = ModSpells.getSpell(spellId).orElse(null);
-        int statsY = top + 57;
-        if (spell != null) {
-            FrierenUi.panel(g, x, statsY, contentWidth, 32, 0xFFE9D8B5, RULE);
-            FrierenUi.text(g, font, "Coste  " + (int) spell.getManaCost() + " MP",
-                    x + 5, statsY + 6, INK, contentWidth - 10);
-            String charge = spell.getMaxChargeTicks() > 0
-                    ? spell.getMinChargeTicks() + "–" + spell.getMaxChargeTicks() + " ticks" : "Instantánea";
-            FrierenUi.text(g, font, "Canalización  " + charge, x + 5, statsY + 18, INK, contentWidth - 10);
+        var lines = font.split(name, contentWidth - 23);
+        for (int i = 0; i < Math.min(3, lines.size()); i++) {
+            g.drawString(font, lines.get(i), x + 23, top + 30 + i * font.lineHeight, INK, false);
         }
 
-        Component quote = Component.literal("«La magia es el mundo de la visualización. Si puedes imaginarlo con claridad, puedes darle forma.»")
-                .withStyle(ChatFormatting.ITALIC);
-        int quoteY = spell == null ? statsY : statsY + 43;
-        g.enableScissor(x, quoteY, x + contentWidth, Math.max(quoteY, bottom - 8));
-        g.drawWordWrap(font, quote, x, quoteY, contentWidth, 0xFF66533C);
+        boolean barrier = "defensive_barrier".equals(spellId);
+        Spell spell = ModSpells.getSpell(spellId).orElse(null);
+        int statsY = top + 61;
+        if (spell != null) {
+            FrierenUi.panel(g, x, statsY, contentWidth, 32, 0xFFE9D8B5, RULE);
+            String cost = spell.isSustained()
+                    ? FrierenUi.number(20 * spell.getManaCostPerTick()) + " MP/s"
+                    : FrierenUi.number(spell.getManaCost()) + " MP";
+            FrierenUi.text(g, font, barrier ? "Maná al bloquear" : "Coste base  " + cost, x + 5, statsY + 6, INK, contentWidth - 10);
+            String charge = FrierenUi.number(spell.getMinChargeTicks() / 20.0);
+            if (!spell.isSustained() && spell.getMaxChargeTicks() > spell.getMinChargeTicks()) {
+                charge += "–" + FrierenUi.number(spell.getMaxChargeTicks() / 20.0);
+            }
+            FrierenUi.text(g, font, barrier ? "Activación inmediata" : "Carga  " + charge + " s", x + 5, statsY + 18, INK, contentWidth - 10);
+        }
+
+        int effectY = statsY + 42;
+        g.enableScissor(x, effectY, x + contentWidth, Math.max(effectY, bottom - 8));
+        g.drawString(font, "Efecto", x, effectY, GREEN, false);
+        g.drawWordWrap(font, Component.translatable("effect.frieren_magic." + spellId),
+                x, effectY + 14, contentWidth, INK);
         g.disableScissor();
 
         boolean complete = studyProgress >= 100.0f;
-        g.drawString(font, "Comprensión", studyX, top + 36, INK, false);
         String percent = (int) studyProgress + "%";
+        FrierenUi.text(g, font, "Comprensión", studyX, top + 36, INK, contentWidth - font.width(percent) - 5);
         g.drawString(font, percent, studyX + contentWidth - font.width(percent), top + 36, GREEN, false);
         FrierenUi.bar(g, studyX, top + 49, contentWidth, 5, studyProgress / 100.0f,
                 0xFFD8C39C, complete ? GREEN : 0xFF548084);
         String detail = complete
-                ? "Ya puedes equiparlo desde el registro " + FrierenUi.shortcut(ModKeyBindings.OPEN_WIZARD_MENU) + "."
-                : isChanneling ? "Estás fijando la forma del hechizo en tu mente."
+                ? (barrier ? "Mantén " + FrierenUi.shortcut(ModKeyBindings.CAST_DEFENSIVE_BARRIER) + " para protegerte."
+                           : "Ya puedes equiparlo desde el registro " + FrierenUi.shortcut(ModKeyBindings.OPEN_WIZARD_MENU) + ".")
+                : isChanneling ? "Tiempo restante aprox. " +
+                        StudyTiming.remainingSeconds(studyTicks, (int) studyProgress) + " s."
                 : interrupted ? "Estudio interrumpido. Sujeta el grimorio para volver a intentarlo."
                 : "Tiempo de estudio " + FrierenUi.number(studyTicks / 20.0) + " s."
                         + " Mantén el grimorio en la mano.";
+        g.enableScissor(studyX, top + 63, studyX + contentWidth, Math.max(top + 63, bottom - 51));
         g.drawWordWrap(font, Component.literal(detail), studyX, top + 65, contentWidth, INK);
+        if (!complete && bookmarked) {
+            g.renderItem(ModItems.LUNAR_BOOKMARK.get().getDefaultInstance(), studyX, top + 111);
+            FrierenUi.text(g, font, "Estudio −25 %", studyX + 20, top + 115, GREEN, contentWidth - 20);
+        }
+        g.disableScissor();
         if (complete) {
-            g.drawString(font, Component.literal("Hechizo dominado").withStyle(ChatFormatting.BOLD),
-                    studyX, bottom - 44, GREEN, false);
+            FrierenUi.text(g, font, "Hechizo dominado", studyX, bottom - 44, GREEN, contentWidth);
         }
 
         super.render(g, mouseX, mouseY, partialTick);
+        if (mouseX >= x && mouseX < x + contentWidth && mouseY >= top + 29 && mouseY < statsY) {
+            g.renderTooltip(font, bookIcon, mouseX, mouseY);
+        }
     }
 
     private void heading(GuiGraphics g, String title, int x, int w) {

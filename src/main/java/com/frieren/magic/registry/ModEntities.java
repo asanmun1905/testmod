@@ -48,6 +48,14 @@ public class ModEntities {
                             .updateInterval(3)
                             .build("mimic"));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<MimicEntity>> ARCHIVE_MIMIC =
+            ENTITIES.register("archive_mimic", () ->
+                    EntityType.Builder.<MimicEntity>of(MimicEntity::new, MobCategory.MONSTER)
+                            .sized(0.9f, 0.9f)
+                            .clientTrackingRange(32)
+                            .updateInterval(3)
+                            .build("archive_mimic"));
+
     public static final DeferredHolder<EntityType<?>, EntityType<SpellCasterDummyEntity>> ZOLTRAAK_SINGLE_CASTER =
             registerDummyCaster("zoltraak_single_caster");
 

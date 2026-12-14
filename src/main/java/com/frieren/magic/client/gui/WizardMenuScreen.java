@@ -101,6 +101,7 @@ public class WizardMenuScreen extends Screen {
                     PacketDistributor.sendToServer(new SelectSpellPacket(id));
                     rebuildWidgets();
                 });
+        row.setSpellIcon(id);
         row.setTooltip(spellTooltip(id, "Clic para seleccionar"));
         if (removable) {
             addButton(x + columnWidth - 16, y, 16, 16, Component.literal("−"),
@@ -115,6 +116,7 @@ public class WizardMenuScreen extends Screen {
         var button = addButton(x, y, columnWidth, 16, name, FrierenButton.Style.ROW,
                 hasRoom ? "+" : "", hasRoom ? "Equipar " + name.getString() : "No hay ranuras libres",
                 b -> PacketDistributor.sendToServer(new EquipSpellPacket(id, true)));
+        button.setSpellIcon(id);
         button.active = hasRoom;
         button.setTooltip(spellTooltip(id, hasRoom ? "Clic para equipar" : "No hay ranuras libres"));
     }
@@ -138,30 +140,7 @@ public class WizardMenuScreen extends Screen {
         Component title = FrierenUi.spellName(id);
         if (spell == null) return Tooltip.create(title.copy().append("\n" + action));
 
-        String effect = switch (id) {
-            case "zoltraak" -> "Dispara magia ofensiva. La maestría cambia la variante.";
-            case "judradjim" -> "Lanza un rayo que daña a lo largo de su recorrido y al impactar.";
-            case "vollzanbel" -> "Proyecta un torrente de fuego en la dirección apuntada.";
-            case "reelseiden" -> "Lanza un corte de gran penetración.";
-            case "jilwer" -> "Impulsa al mago en la dirección de la mirada.";
-            case "waldgose" -> "Levanta un tornado que atrae y daña.";
-            case "bargland" -> "Fractura el suelo y golpea a los enemigos cercanos.";
-            case "sorganeil" -> "Inmoviliza a un objetivo visible.";
-            case "flower_bed" -> "Siembra donde apuntas. La flor de la otra mano sirve de patrón.";
-            case "textile_cleansing" -> "Apaga el fuego y sacude la escarcha. Agáchate para quitar el tinte de la armadura en la otra mano.";
-            case "rust_clean", "bronze_cleansing" -> "Limpia metales y retira la oxidación.";
-            case "see_through" -> "Revela presencias cercanas a través de obstáculos.";
-            case "mimic_detection" -> "Distingue cofres auténticos y mímicos. Solo tú ves las marcas.";
-            case "himmelsnacht" -> "Emite una onda de luz sagrada.";
-            case "goldenherz" -> "Restaura salud y limpia efectos negativos.";
-            case "black_hole" -> "Atrae entidades y colapsa en una explosión.";
-            case "catastravia" -> "Canaliza una ráfaga de agujas luminosas.";
-            case "daosdorg" -> "Incendia la zona e inflama tornados cercanos.";
-            case "nephtear" -> "Dispara lanzas de hielo que ralentizan al impactar.";
-            case "medrozobalt" -> "Desata un vórtice de cortes.";
-            case "doom" -> "Crea una singularidad que termina en una gran explosión.";
-            default -> "";
-        };
+        String effect = Component.translatableWithFallback("effect.frieren_magic." + id, "").getString();
 
         String cost = "Coste " + FrierenUi.number(SpellCasting.effectiveCost(spell.getManaCost(), staff, race)) + " MP";
         if (spell.isSustained()) {

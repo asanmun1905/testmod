@@ -1,0 +1,61 @@
+{
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_flower_bed"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_mimic_detection"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_textile_cleansing"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_see_through"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_rust_clean"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_bronze_cleansing"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:grimoire_jilwer"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:killed_by_player"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "frieren_magic:lunar_bookmark"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:killed_by_player"
+        },
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 0.25
+        }
+      ]
+    }
+  ]
+}

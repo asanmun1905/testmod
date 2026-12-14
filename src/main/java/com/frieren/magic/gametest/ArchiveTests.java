@@ -1,0 +1,48 @@
+package com.frieren.magic.gametest;
+
+import com.frieren.magic.FrierenMagic;
+import com.frieren.magic.item.GrimoireItem;
+import com.frieren.magic.registry.ModEntities;
+import com.frieren.magic.registry.ModItems;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@GameTestHolder(FrierenMagic.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class ArchiveTests {
+    @GameTest(template = "archive_test")
+    public static void archiveRewards(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var recipe = ResourceLocation.fromNamespaceAndPath(FrierenMagic.MOD_ID, "lunar_bookmark");
+        helper.assertTrue(level.getRecipeManager().byKey(recipe).isPresent(), "Missing lunar bookmark recipe");
+        var mimic = helper.spawnWithNoFreeWill(ModEntities.ARCHIVE_MIMIC.get(), 1, 1, 1);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var table = level.getServer().reloadableRegistries().getLootTable(mimic.getType().getDefaultLootTable());
+        var params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.THIS_ENTITY, mimic)
+                .withParameter(LootContextParams.ORIGIN, mimic.position())
+                .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().playerAttack(player))
+                .withParameter(LootContextParams.LAST_DAMAGE_PLAYER, player)
+                .create(LootContextParamSets.ENTITY);
+        var drops = table.getRandomItems(params);
+        helper.assertTrue(drops.stream().filter(s -> s.getItem() instanceof GrimoireItem).count() == 1,
+                "A player kill should yield one grimoire");
+        for (var hand : InteractionHand.values()) {
+            var other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+            player.setItemInHand(hand, ModItems.GRIMOIRE_JILWER.get().getDefaultInstance());
+            player.setItemInHand(other, ModItems.LUNAR_BOOKMARK.get().getDefaultInstance());
+            helper.assertTrue(GrimoireItem.hasBookmark(player, hand), "Bookmark not detected");
+            player.setItemInHand(other, net.minecraft.world.item.ItemStack.EMPTY);
+            helper.assertTrue(!GrimoireItem.hasBookmark(player, hand), "Missing bookmark gave a bonus");
+        }
+        helper.succeed();
+    }
+}

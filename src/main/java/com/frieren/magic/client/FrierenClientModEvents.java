@@ -1,6 +1,7 @@
 package com.frieren.magic.client;
 
 import com.frieren.magic.FrierenMagic;
+import com.frieren.magic.client.model.MimicModel;
 import com.frieren.magic.client.renderer.VollzanbelRenderer;
 import com.frieren.magic.client.renderer.ZoltraakRenderer;
 import com.frieren.magic.registry.ModEntities;
@@ -15,6 +16,8 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 public class FrierenClientModEvents {
 
     public static void initClient(IEventBus modEventBus) {
+        modEventBus.addListener(EntityRenderersEvent.RegisterLayerDefinitions.class,
+                event -> event.registerLayerDefinition(MimicModel.LAYER_LOCATION, MimicModel::createBodyLayer));
         modEventBus.addListener(FrierenShaders::onRegisterShaders);
         modEventBus.addListener(RegisterKeyMappingsEvent.class, event -> {
             event.register(ModKeyBindings.CAST_DEFENSIVE_BARRIER);
@@ -43,6 +46,8 @@ public class FrierenClientModEvents {
             event.registerEntityRenderer(ModEntities.CLOTHES_DISSOLVING_POTION_PROJECTILE.get(),
                     ThrownItemRenderer::new);
             event.registerEntityRenderer(ModEntities.MIMIC.get(),
+                    com.frieren.magic.client.renderer.MimicRenderer::new);
+            event.registerEntityRenderer(ModEntities.ARCHIVE_MIMIC.get(),
                     com.frieren.magic.client.renderer.MimicRenderer::new);
             event.registerEntityRenderer(ModEntities.ZOLTRAAK_SINGLE_CASTER.get(),
                     com.frieren.magic.client.renderer.SpellCasterDummyRenderer::new);

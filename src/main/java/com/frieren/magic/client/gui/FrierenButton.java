@@ -1,6 +1,11 @@
 package com.frieren.magic.client.gui;
 
+import com.frieren.magic.FrierenMagic;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -12,6 +17,14 @@ final class FrierenButton extends Button {
 
     private final Style style;
     private final String badge;
+    private ItemStack icon = ItemStack.EMPTY;
+
+    void setSpellIcon(String id) {
+        var key = ResourceLocation.tryBuild(FrierenMagic.MOD_ID, "grimoire_" + id);
+        if (key == null) return;
+        var item = BuiltInRegistries.ITEM.get(key);
+        icon = new ItemStack(item == Items.AIR ? Items.BOOK : item);
+    }
 
     FrierenButton(int x, int y, int w, int h, Component label, Style style, String badge, OnPress onPress) {
         super(x, y, w, h, label, onPress, DEFAULT_NARRATION);
@@ -57,6 +70,10 @@ final class FrierenButton extends Button {
             FrierenUi.text(g, font, badge, badgeX, labelY, FrierenUi.MANA, badgeWidth);
         }
         int labelX = row ? x + 7 : x + Math.max(2, (w - font.width(label)) / 2);
+        if (row && !icon.isEmpty() && w - badgeWidth >= 92) {
+            g.renderItem(icon, x + 3, y + (h - 16) / 2);
+            labelX = x + 22;
+        }
         FrierenUi.text(g, font, label, labelX, labelY, color,
                 x + w - labelX - (badge.isEmpty() ? (row ? 5 : 2) : badgeWidth + 14));
     }

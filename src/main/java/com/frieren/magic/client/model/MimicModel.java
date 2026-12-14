@@ -96,8 +96,8 @@ public class MimicModel<T extends MimicEntity> extends EntityModel<T> {
                         .texOffs(56, 6).addBox(5.0F, -0.2F, -10.0F, 1.0F, 2.0F, 1.0F)
                         .texOffs(56, 6).addBox(5.0F, -0.2F, -7.0F, 1.0F, 2.0F, 1.0F)
                         // Ojos brillantes dentro de las sombras de la tapa
-                        .texOffs(56, 15).addBox(-4.5F, -2.2F, -10.5F, 2.0F, 2.0F, 1.0F)
-                        .texOffs(56, 15).addBox(2.5F, -2.2F, -10.5F, 2.0F, 2.0F, 1.0F),
+                        .texOffs(56, 15).addBox(-4.5F, -0.2F, -9.0F, 2.0F, 2.0F, 1.0F)
+                        .texOffs(56, 15).addBox(2.5F, -0.2F, -9.0F, 2.0F, 2.0F, 1.0F),
                 PartPose.offset(0.0F, 0.0F, 0.0F));
 
         return LayerDefinition.create(meshdefinition, 64, 64);
@@ -107,9 +107,9 @@ public class MimicModel<T extends MimicEntity> extends EntityModel<T> {
     public void prepareMobModel(T entity, float limbSwing, float limbSwingAmount, float partialTick) {
         super.prepareMobModel(entity, limbSwing, limbSwingAmount, partialTick);
         float open = entity.getLidOpenAmount(partialTick);
-        this.lid.xRot = -open * 1.15F;
+        this.lid.xRot = -open * 1.35F;
 
-        boolean mouthVisible = open > 0.02F;
+        boolean mouthVisible = open > 0.16F;
         this.upperMouth.visible = mouthVisible;
         this.lowerMouth.visible = mouthVisible;
         this.tongue.visible = mouthVisible;
@@ -126,6 +126,7 @@ public class MimicModel<T extends MimicEntity> extends EntityModel<T> {
         }
 
         if (this.tongue.visible) {
+            this.tongue.z = -3.0F - 1.4F * Mth.sin(ageInTicks * 0.28F);
             this.tongue.xRot = 0.10F + 0.12F * Mth.sin(ageInTicks * 0.35F);
         }
     }

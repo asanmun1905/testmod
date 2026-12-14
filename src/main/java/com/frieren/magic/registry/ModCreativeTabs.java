@@ -23,7 +23,9 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ELVEN_STAFF.get());
                         output.accept(ModItems.MANA_CRYSTAL.get());
                         output.accept(ModItems.CLOTHES_DISSOLVING_POTION.get());
+                        output.accept(ModItems.LUNAR_BOOKMARK.get());
                         output.accept(ModItems.MIMIC_SPAWN_EGG.get());
+                        output.accept(ModItems.ARCHIVE_MIMIC_SPAWN_EGG.get());
                         output.accept(ModItems.ZOLTRAAK_SINGLE_CASTER_SPAWN_EGG.get());
                         output.accept(ModItems.ZOLTRAAK_RAPID_CASTER_SPAWN_EGG.get());
                         output.accept(ModItems.ZOLTRAAK_LARGE_CASTER_SPAWN_EGG.get());

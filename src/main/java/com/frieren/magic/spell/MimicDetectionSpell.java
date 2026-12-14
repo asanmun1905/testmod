@@ -2,6 +2,7 @@ package com.frieren.magic.spell;
 
 import com.frieren.magic.entity.MimicEntity;
 import com.frieren.magic.registry.ModAttachments;
+import com.frieren.magic.registry.ModEntities;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -51,7 +52,8 @@ public class MimicDetectionSpell implements Spell {
 
         if (focused != null) {
             highlight(world, player, focused);
-            player.displayClientMessage(Component.translatable("message.frieren_magic.mimic.target"), true);
+            player.displayClientMessage(Component.translatable(focused.getType() == ModEntities.ARCHIVE_MIMIC.get()
+                    ? "message.frieren_magic.mimic.archive" : "message.frieren_magic.mimic.target"), true);
         } else if (block.getType() == HitResult.Type.BLOCK
                 && world.getBlockState(block.getBlockPos()).getBlock() instanceof AbstractChestBlock<?>) {
             Vec3 pos = Vec3.atCenterOf(block.getBlockPos());
@@ -68,7 +70,9 @@ public class MimicDetectionSpell implements Spell {
     }
 
     private static void highlight(ServerLevel world, ServerPlayer player, MimicEntity mimic) {
-        world.sendParticles(player, ParticleTypes.FLAME, false, mimic.getX(), mimic.getY() + .66, mimic.getZ(),
+        var marker = mimic.getType() == ModEntities.ARCHIVE_MIMIC.get()
+                ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME;
+        world.sendParticles(player, marker, false, mimic.getX(), mimic.getY() + .66, mimic.getZ(),
                 12, .25, .22, .25, .012);
         world.sendParticles(player, ParticleTypes.CRIT, false, mimic.getX(), mimic.getY() + .44, mimic.getZ(),
                 7, .24, .12, .24, .035);

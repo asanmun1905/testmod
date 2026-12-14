@@ -37,8 +37,9 @@ public final class GrimoireStudy {
         }
         if (session.study != null && session.study.item().equals(item)) return;
 
+        boolean bookmarked = GrimoireItem.hasBookmark(player, hand);
         session.study = new PlayerMagicSession.Study(packet.spellId(), item, SpellCasting.clock(player),
-                Math.max(1, grimoire.getStudyTicksRequired()));
+                StudyTiming.duration(grimoire.getStudyTicksRequired(), bookmarked), bookmarked);
         sync(player, packet.spellId(), 0);
     }
 
@@ -46,7 +47,8 @@ public final class GrimoireStudy {
         var session = player.getData(ModAttachments.MAGIC_SESSION);
         var study = session.study;
         if (study == null) return;
-        if (!SpellCasting.stillHolding(player, study.item()) || player.isUsingItem()) {
+        if (!SpellCasting.stillHolding(player, study.item()) || player.isUsingItem()
+                || (study.bookmarked() && !GrimoireItem.hasBookmark(player, study.item().hand()))) {
             session.study = null;
             sync(player, study.spellId(), -1);
             return;

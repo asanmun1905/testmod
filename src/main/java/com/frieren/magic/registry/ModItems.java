@@ -65,6 +65,14 @@ public class ModItems {
     public static final DeferredItem<ClothesDissolvingPotionItem> CLOTHES_DISSOLVING_POTION = ITEMS.register("clothes_dissolving_potion",
             () -> new ClothesDissolvingPotionItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
 
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> ARCHIVE_MIMIC_SPAWN_EGG =
+            ITEMS.register("archive_mimic_spawn_egg", () -> new net.neoforged.neoforge.common.DeferredSpawnEggItem(
+                    ModEntities.ARCHIVE_MIMIC, 0x263552, 0xE2B565, new Item.Properties()));
+
+    public static final DeferredItem<com.frieren.magic.item.LunarBookmarkItem> LUNAR_BOOKMARK =
+            ITEMS.register("lunar_bookmark", () -> new com.frieren.magic.item.LunarBookmarkItem(
+                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+
     // Materiales
     public static final DeferredItem<Item> MANA_CRYSTAL = ITEMS.register("mana_crystal",
             () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));

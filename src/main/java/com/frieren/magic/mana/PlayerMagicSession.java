@@ -10,7 +10,7 @@ import net.minecraft.world.level.Level;
 public final class PlayerMagicSession {
     public record HeldItem(InteractionHand hand, ItemStack stack, ResourceKey<Level> dimension) {}
     public record QuickCast(Spell spell, HeldItem item, long startedAt, int requiredTicks) {}
-    public record Study(String spellId, HeldItem item, long startedAt, int requiredTicks) {}
+    public record Study(String spellId, HeldItem item, long startedAt, int requiredTicks, boolean bookmarked) {}
 
     public static final class StaffCast {
         public final Spell spell;

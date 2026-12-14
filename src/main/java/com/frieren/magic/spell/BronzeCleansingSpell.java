@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
@@ -67,12 +68,13 @@ public class BronzeCleansingSpell implements Spell {
                     if (x*x + y*y + z*z > radius*radius) continue;
 
                     BlockPos pos = center.offset(x, y, z);
+                    if (!player.mayBuild() || !level.hasChunkAt(pos) || !level.mayInteract(player, pos)) continue;
                     BlockState state = level.getBlockState(pos);
 
                     // Limpiar oxidación del cobre
-                    BlockState cleaned_state = tryCleanCopperBlock(state);
-                    if (cleaned_state != null) {
-                        level.setBlock(pos, cleaned_state, 3);
+                    BlockState clean = state.getBlock() instanceof WeatheringCopper
+                            ? WeatheringCopper.getFirst(state) : state;
+                    if (clean != state && level.setBlockAndUpdate(pos, clean)) {
                         // Partícula de limpieza mágica
                         serverLevel.sendParticles(
                                 net.minecraft.core.particles.ParticleTypes.WAX_ON,
@@ -122,22 +124,5 @@ public class BronzeCleansingSpell implements Spell {
             player.displayClientMessage(
                     Component.literal("§7[No hay bloques oxidados en el área]"), true);
         }
-    }
-
-    private BlockState tryCleanCopperBlock(BlockState state) {
-        // Mapeo de oxidación a su versión limpia
-        if (state.is(Blocks.OXIDIZED_COPPER)) return Blocks.COPPER_BLOCK.defaultBlockState();
-        if (state.is(Blocks.WEATHERED_COPPER)) return Blocks.COPPER_BLOCK.defaultBlockState();
-        if (state.is(Blocks.EXPOSED_COPPER)) return Blocks.COPPER_BLOCK.defaultBlockState();
-        if (state.is(Blocks.OXIDIZED_CUT_COPPER)) return Blocks.CUT_COPPER.defaultBlockState();
-        if (state.is(Blocks.WEATHERED_CUT_COPPER)) return Blocks.CUT_COPPER.defaultBlockState();
-        if (state.is(Blocks.EXPOSED_CUT_COPPER)) return Blocks.CUT_COPPER.defaultBlockState();
-        if (state.is(Blocks.OXIDIZED_CUT_COPPER_STAIRS)) return Blocks.CUT_COPPER_STAIRS.defaultBlockState();
-        if (state.is(Blocks.WEATHERED_CUT_COPPER_STAIRS)) return Blocks.CUT_COPPER_STAIRS.defaultBlockState();
-        if (state.is(Blocks.EXPOSED_CUT_COPPER_STAIRS)) return Blocks.CUT_COPPER_STAIRS.defaultBlockState();
-        if (state.is(Blocks.OXIDIZED_CUT_COPPER_SLAB)) return Blocks.CUT_COPPER_SLAB.defaultBlockState();
-        if (state.is(Blocks.WEATHERED_CUT_COPPER_SLAB)) return Blocks.CUT_COPPER_SLAB.defaultBlockState();
-        if (state.is(Blocks.EXPOSED_CUT_COPPER_SLAB)) return Blocks.CUT_COPPER_SLAB.defaultBlockState();
-        return null;
     }
 }

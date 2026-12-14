@@ -12,7 +12,6 @@ import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WeatheringCopper;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -78,9 +77,9 @@ public class RustCleanSpell implements Spell {
             BlockState state = serverLevel.getBlockState(pos);
 
             // Si es un bloque de cobre oxidado, restaurar su estado original
-            if (state.getBlock() instanceof WeatheringCopper) {
-                serverLevel.setBlockAndUpdate(pos, Blocks.COPPER_BLOCK.defaultBlockState());
-                didAction = true;
+            if (state.getBlock() instanceof WeatheringCopper && player.mayBuild() && level.mayInteract(player, pos)) {
+                BlockState clean = WeatheringCopper.getFirst(state);
+                if (clean != state) didAction |= serverLevel.setBlockAndUpdate(pos, clean);
             }
         }
 

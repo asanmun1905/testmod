@@ -1,6 +1,8 @@
 package com.frieren.magic.item;
 
 import com.frieren.magic.registry.ModSpells;
+import com.frieren.magic.registry.ModItems;
+import com.frieren.magic.mana.StudyTiming;
 import com.frieren.magic.spell.Spell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -33,11 +35,17 @@ public class GrimoireItem extends Item {
         return studyTicksRequired;
     }
 
+    public static boolean hasBookmark(Player player, InteractionHand bookHand) {
+        InteractionHand other = bookHand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+        return player.getItemInHand(other).is(ModItems.LUNAR_BOOKMARK.get());
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack itemStack = player.getItemInHand(hand);
         if (level.isClientSide) {
-            com.frieren.magic.client.ClientAccess.openGrimoireScreen(spellId, hand == InteractionHand.OFF_HAND, studyTicksRequired);
+            com.frieren.magic.client.ClientAccess.openGrimoireScreen(spellId, hand == InteractionHand.OFF_HAND,
+                    StudyTiming.duration(studyTicksRequired, hasBookmark(player, hand)));
         }
         return InteractionResultHolder.sidedSuccess(itemStack, level.isClientSide);
     }

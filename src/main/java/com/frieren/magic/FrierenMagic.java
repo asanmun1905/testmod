@@ -58,6 +58,7 @@ public class FrierenMagic {
 
     private static void registerEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.MIMIC.get(), MimicEntity.createAttributes().build());
+        event.put(ModEntities.ARCHIVE_MIMIC.get(), MimicEntity.createAttributes().build());
         event.put(ModEntities.ZOLTRAAK_SINGLE_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
         event.put(ModEntities.ZOLTRAAK_RAPID_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
         event.put(ModEntities.ZOLTRAAK_LARGE_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
@@ -68,6 +69,14 @@ public class FrierenMagic {
     private static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
         event.register(
                 ModEntities.MIMIC.get(),
+                SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                (entityType, level, spawnType, pos, random) ->
+                        pos.getY() < 45 && Monster.checkMonsterSpawnRules(entityType, level, spawnType, pos, random),
+                RegisterSpawnPlacementsEvent.Operation.REPLACE
+        );
+        event.register(
+                ModEntities.ARCHIVE_MIMIC.get(),
                 SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 (entityType, level, spawnType, pos, random) ->

@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:paper"
+    },
+    {
+      "item": "minecraft:gold_nugget"
+    },
+    {
+      "item": "frieren_magic:blue_moon_weed"
+    },
+    {
+      "item": "frieren_magic:mana_crystal"
+    }
+  ],
+  "result": {
+    "id": "frieren_magic:lunar_bookmark",
+    "count": 1
+  }
+}
