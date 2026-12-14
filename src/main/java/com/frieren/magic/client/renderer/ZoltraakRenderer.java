@@ -83,8 +83,9 @@ public class ZoltraakRenderer extends EntityRenderer<ZoltraakProjectileEntity> {
 
         List<Vec3> pts = new ArrayList<>();
         if (entity.clientTrail.size() >= 2) {
-            for (Vec3 worldPt : entity.clientTrail) {
-                pts.add(worldPt.subtract(entityPos));
+            // The latest sample is ahead of the interpolated head until the tick ends.
+            for (int i = 0; i < entity.clientTrail.size() - 1; i++) {
+                pts.add(entity.clientTrail.get(i).subtract(entityPos));
             }
             pts.add(fwd.scale(0.35));
         } else {

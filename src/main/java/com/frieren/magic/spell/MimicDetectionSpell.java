@@ -32,6 +32,11 @@ public class MimicDetectionSpell implements Spell {
         if (!(level instanceof ServerLevel world)) return;
         var profile = player.getData(ModAttachments.PROFILE);
         int radius = 10 + 5 * profile.getSpellMasteryLevel(getId());
+        // Detection feedback is private to the caster, like the target markers.
+        var origin = player.position();
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new com.frieren.magic.network.SpawnSpellVfxPacket(getId(), origin.x, origin.y, origin.z,
+                        origin.x, origin.y, origin.z, radius, 24));
         var mimics = world.getEntitiesOfClass(MimicEntity.class, player.getBoundingBox().inflate(radius),
                 e -> e.isAlive() && e.distanceToSqr(player) <= radius * radius).stream()
                 .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(player))).toList();

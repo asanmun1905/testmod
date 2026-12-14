@@ -4,6 +4,18 @@ import com.frieren.magic.client.gui.GrimoireStudyScreen;
 import net.minecraft.client.Minecraft;
 
 public class ClientAccess {
+    public static void clearSpellEffects() {
+        CLIENT_CATASTRAVIA.clear();
+        CATASTRAVIA_SHATTER_START_MS.clear();
+        CATASTRAVIA_SHATTER_POS.clear();
+        CLIENT_NEEDLES.clear();
+        NEEDLE_IMPACTS.clear();
+        FOCUS_FLASH_UNTIL_MS.clear();
+        CLIENT_WALDGOSE.clear();
+        CLIENT_NEPHTEAR.clear();
+        CLIENT_DOOM.clear();
+    }
+
     public static void openGrimoireScreen(String spellId, boolean offHand, int studyTicks) {
         Minecraft.getInstance().setScreen(new GrimoireStudyScreen(spellId, offHand, studyTicks));
     }

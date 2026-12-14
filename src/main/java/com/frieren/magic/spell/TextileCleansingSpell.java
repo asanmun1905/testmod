@@ -34,6 +34,7 @@ public class TextileCleansingSpell implements Spell {
                 && garment.remove(DataComponents.DYED_COLOR) != null;
 
         var pos = player.position();
+        com.frieren.magic.network.ModNetworking.sendSpellVfx(world, getId(), pos, pos, 0.72f, 18);
         world.sendParticles(ParticleTypes.CLOUD, pos.x, pos.y + .85, pos.z, 7, .35, .29, .35, .012);
         world.sendParticles(ParticleTypes.CHERRY_LEAVES, pos.x, pos.y + 1.15, pos.z, 10, .45, .35, .45, .012);
         world.playSound(null, player.blockPosition(), SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, SoundSource.PLAYERS, .65f, 1.1f);

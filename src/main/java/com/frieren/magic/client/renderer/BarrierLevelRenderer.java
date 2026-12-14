@@ -153,6 +153,11 @@ public class BarrierLevelRenderer {
     private static float pulsePhase = 0.0f;
 
     // Hexágonos desprendidos al recibir daño / perder maná
+    static void clearEffects() {
+        LAST_INTEGRITY.clear();
+        DETACHED_HEXES.clear();
+    }
+
     private static final java.util.Map<Integer, Float> LAST_INTEGRITY = new java.util.concurrent.ConcurrentHashMap<>();
     private static final List<DetachedHex> DETACHED_HEXES = new java.util.concurrent.CopyOnWriteArrayList<>();
 

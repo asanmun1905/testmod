@@ -22,7 +22,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -111,7 +110,9 @@ public class SpellEffectRenderer {
 
     private static final List<ActiveVfx> ACTIVE_EFFECTS = new CopyOnWriteArrayList<>();
     private static final Map<UUID, String> SUSTAINED_CASTS = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> SUSTAINED_START_MS = new ConcurrentHashMap<>();
+    private static final CastTimeline TIMELINE = new CastTimeline();
+    private record BeamFrame(Vec3 start, Vec3 end) {}
+    private static final Map<UUID, BeamFrame> LAST_BEAM = new ConcurrentHashMap<>();
     private static final Map<Integer, ClientBlackHole> CLIENT_BLACK_HOLES = new ConcurrentHashMap<>();
     private static float shakeIntensity = 0.0f;
     private static int shakeTicks = 0;
@@ -121,11 +122,10 @@ public class SpellEffectRenderer {
         if (active) {
             String prev = SUSTAINED_CASTS.get(playerId);
             boolean isNew = !spellId.equals(prev);
-            if (isNew && prev != null && prev.startsWith("zoltraak")) {
-                ACTIVE_EFFECTS.removeIf(v -> v.spellId.startsWith("zoltraak"));
-            }
+            // Independent impacts and circles expire on their own, including those from other casters.
             SUSTAINED_CASTS.put(playerId, spellId);
-            SUSTAINED_START_MS.putIfAbsent(playerId, System.currentTimeMillis());
+            TIMELINE.refresh(playerId, isNew);
+            if (isNew) LAST_BEAM.remove(playerId);
             if (isNew && "zoltraak_large".equals(spellId)) {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player != null && mc.player.getUUID().equals(playerId)) {
@@ -139,24 +139,12 @@ public class SpellEffectRenderer {
             }
         } else {
             String prev = SUSTAINED_CASTS.remove(playerId);
-            SUSTAINED_START_MS.remove(playerId);
-            if ("zoltraak_large".equals(prev)) {
-                Minecraft mc = Minecraft.getInstance();
-                if (mc.level != null) {
-                    Player p = mc.level.getPlayerByUUID(playerId);
-                    if (p != null) {
-                        Vec3 eyePos = p.getEyePosition(1.0f);
-                        Vec3 look = p.getViewVector(1.0f).normalize();
-                        Vec3 start = eyePos.add(look.scale(2.72));
-                        double range = com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_RANGE.get();
-                        Vec3 end = clipBlockAndMob(mc.level, start, look, range, p);
-                        int retractTicks = Math.max(2, Math.round(com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_RETRACT_SEC.get().floatValue() * 20.0f));
-                        ACTIVE_EFFECTS.add(new ActiveVfx("zoltraak_large_retract", start, end, 1.0f, retractTicks, System.nanoTime()));
-                    }
-                }
-            }
-            if (prev != null && prev.startsWith("zoltraak")) {
-                ACTIVE_EFFECTS.removeIf(v -> v.spellId.startsWith("zoltraak") && !"zoltraak_large_retract".equals(v.spellId));
+            TIMELINE.remove(playerId);
+            BeamFrame frame = LAST_BEAM.remove(playerId);
+            if ("zoltraak_large".equals(prev) && frame != null) {
+                int ticks = Math.max(2, Math.round(com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_RETRACT_SEC.get().floatValue() * 20));
+                ACTIVE_EFFECTS.add(new ActiveVfx("zoltraak_large_retract", frame.start(), frame.end(),
+                        1.0f, ticks, System.nanoTime()));
             }
         }
     }
@@ -284,8 +272,7 @@ public class SpellEffectRenderer {
         if (mc.level != null) {
             for (Player player : mc.level.players()) {
                 if ("black_hole".equals(SUSTAINED_CASTS.get(player.getUUID())) && player.isUsingItem()) {
-                    long startMs = SUSTAINED_START_MS.getOrDefault(player.getUUID(), System.currentTimeMillis());
-                    int elapsedTicks = (int) ((System.currentTimeMillis() - startMs) / 50L);
+                    int elapsedTicks = TIMELINE.age(player.getUUID());
                     float rs = com.frieren.magic.spell.BlackHoleSpell.computeRsForTicks(elapsedTicks);
                     Vec3 eyePos = player.getEyePosition(partialTick);
                     Vec3 look = player.getViewVector(partialTick).normalize();
@@ -363,8 +350,8 @@ public class SpellEffectRenderer {
                 spellId,
                 new Vec3(sx, sy, sz),
                 new Vec3(ex, ey, ez),
-                Math.max(0.5f, radius),
-                Math.max(5, durationTicks),
+                Math.max(0.0f, radius),
+                Math.max(1, durationTicks),
                 System.nanoTime()
         ));
         if ("judradjim".equals(spellId) || "bargland".equals(spellId) || "black_hole".equals(spellId)) {
@@ -382,11 +369,34 @@ public class SpellEffectRenderer {
     }
 
     @SubscribeEvent
+    public static void onWorldUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+        if (!(event.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)) return;
+        ACTIVE_EFFECTS.clear();
+        SUSTAINED_CASTS.clear();
+        TIMELINE.clear();
+        LAST_BEAM.clear();
+        CLIENT_BLACK_HOLES.clear();
+        VollzanbelFireParticles.clearAll();
+        BarrierLevelRenderer.clearEffects();
+        com.frieren.magic.client.ClientAccess.clearSpellEffects();
+        shakeTicks = 0;
+        shakeIntensity = fovKick = 0;
+    }
+
+    @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.isPaused() || mc.level == null) return;
 
-        if (mc.player != null && !SUSTAINED_CASTS.isEmpty() && SUSTAINED_CASTS.containsKey(mc.player.getUUID())) {
+        TIMELINE.advance();
+        SUSTAINED_CASTS.forEach((id, spell) -> {
+            if (TIMELINE.expired(id)) {
+                TIMELINE.remove(id);
+                SUSTAINED_CASTS.remove(id);
+                LAST_BEAM.remove(id);
+            }
+        });
+        if (mc.player != null && mc.player.isUsingItem() && SUSTAINED_CASTS.containsKey(mc.player.getUUID())) {
             triggerCameraShake(0.22f, 2);
         }
         if (mc.player != null && com.frieren.magic.client.ClientAccess.hasActiveDoom()) {
@@ -410,14 +420,7 @@ public class SpellEffectRenderer {
             fovKick = 0.0f;
         }
 
-        Iterator<ActiveVfx> it = ACTIVE_EFFECTS.iterator();
-        while (it.hasNext()) {
-            ActiveVfx vfx = it.next();
-            vfx.ageTicks++;
-            if (vfx.ageTicks >= vfx.durationTicks) {
-                ACTIVE_EFFECTS.remove(vfx);
-            }
-        }
+        ACTIVE_EFFECTS.removeIf(effect -> ++effect.ageTicks >= effect.durationTicks);
 
         // Tick de partículas físicas de Vollzanbel y generación en cono para lanzadores activos
         VollzanbelFireParticles.tick(mc.level);
@@ -1142,9 +1145,8 @@ public class SpellEffectRenderer {
             Vec3 end = clipBlockAndMob(mc.level, start, look, range, caster);
             double fullLen = start.distanceTo(end);
 
-            long startMs = SUSTAINED_START_MS.getOrDefault(caster.getUUID(), System.currentTimeMillis());
             float elapsedSec = (caster instanceof Player)
-                    ? (System.currentTimeMillis() - startMs) / 1000.0f
+                    ? (TIMELINE.age(caster.getUUID()) + partialTick) / 20.0f
                     : (caster.tickCount + partialTick) / 20.0f + chargeSec + 2.0f;
 
             // 1) Fase de carga: solo el círculo pulsando
@@ -1157,6 +1159,7 @@ public class SpellEffectRenderer {
             float initialPulse = 1.0f + 0.08f * (float) Math.exp(-beamSec * 6.0f);
             Vec3 curEnd = start.add(look.scale(curLen));
 
+            if (caster instanceof Player) LAST_BEAM.put(caster.getUUID(), new BeamFrame(start, curEnd));
             com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(expandProgress);
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -1732,13 +1735,6 @@ public class SpellEffectRenderer {
     private static void renderSustainedPass(VertexConsumer consumer, Minecraft mc, PoseStack poseStack,
                                             Vec3 camPos, float partialTick, boolean additive) {
         if (mc.level == null) return;
-        for (Player player : mc.level.players()) {
-            String spellId = SUSTAINED_CASTS.get(player.getUUID());
-            if (spellId != null && !player.isUsingItem()) {
-                SUSTAINED_CASTS.remove(player.getUUID());
-                SUSTAINED_START_MS.remove(player.getUUID());
-            }
-        }
         for (CasterEntry entry : collectActiveCasters(mc.level)) {
             String spellId = entry.spellId();
             var caster = entry.entity();
@@ -1917,6 +1913,9 @@ public class SpellEffectRenderer {
     private static void renderAllPass(VertexConsumer consumer, PoseStack poseStack, Vec3 camPos,
                                       float partialTick, boolean additive) {
         for (ActiveVfx vfx : ACTIVE_EFFECTS) {
+            // These have their own shader passes. A second generic dome obscures the hit.
+            if (vfx.spellId.startsWith("barrier_hit_") || "zoltraak_rapid_circle".equals(vfx.spellId)
+                    || "zoltraak_large_retract".equals(vfx.spellId)) continue;
             float age = vfx.ageTicks + partialTick;
             float progress = Mth.clamp(age / vfx.durationTicks, 0.0f, 1.0f);
             float fade = 1.0f - progress;
@@ -1929,7 +1928,8 @@ public class SpellEffectRenderer {
                 case "judradjim" -> renderJudradjim(consumer, mat, vfx, progress, fade, additive);
                 case "zoltraak_large" -> renderZoltraakLargeVfx(consumer, mat, vfx, progress, fade, additive);
                 case "zoltraak_large_sparks" -> renderZoltraakLargeImpactSparks(consumer, mat, vfx, progress, fade, additive);
-                case "zoltraak_rapid_impact" -> renderZoltraakRapidImpact(consumer, mat, vfx, progress, fade, additive);
+                case "textile_cleansing" -> renderCleansingSpiral(consumer, mat, vfx, progress, fade, additive);
+                case "zoltraak_single_impact", "zoltraak_rapid_impact" -> renderZoltraakImpact(consumer, mat, vfx, progress, fade, additive);
                 case "vollzanbel_impact" -> renderVollzanbelImpact(consumer, mat, vfx, progress, fade, additive);
                 case "reelseiden", "waldgose", "sorganeil", "black_hole",
                         "daosdorg", "medrozobalt", "nephtear_spear" -> { /* Rendered cleanly via custom GLSL / dedicated cel passes */ }
@@ -2655,9 +2655,8 @@ public class SpellEffectRenderer {
             boolean hasImpact = end.distanceToSqr(reach) > 0.05;
             double fullLen = start.distanceTo(end);
 
-            long startMs = SUSTAINED_START_MS.getOrDefault(caster.getUUID(), System.currentTimeMillis());
             float elapsedSec = (caster instanceof Player)
-                    ? (System.currentTimeMillis() - startMs) / 1000.0f
+                    ? (TIMELINE.age(caster.getUUID()) + partialTick) / 20.0f
                     : (caster.tickCount + partialTick) / 20.0f + chargeSec + 2.0f;
             if (caster instanceof Player && elapsedSec < chargeSec) continue;
 
@@ -2692,9 +2691,8 @@ public class SpellEffectRenderer {
             Vec3 end = clipBlockAndMob(mc.level, start, look, range, caster);
             double fullLen = start.distanceTo(end);
 
-            long startMs = SUSTAINED_START_MS.getOrDefault(caster.getUUID(), System.currentTimeMillis());
             float elapsedSec = (caster instanceof Player)
-                    ? (System.currentTimeMillis() - startMs) / 1000.0f
+                    ? (TIMELINE.age(caster.getUUID()) + partialTick) / 20.0f
                     : (caster.tickCount + partialTick) / 20.0f + chargeSec + 2.0f;
             if (caster instanceof Player && elapsedSec < chargeSec) continue;
 
@@ -2947,17 +2945,42 @@ public class SpellEffectRenderer {
         drawBillboardBeamSegment(consumer, mat, origin, origin.add(0, 0, len), camPos, w, w, 0f, 1f, 60, 140, 255, 255);
     }
 
-    private static void renderZoltraakRapidImpact(VertexConsumer consumer, Matrix4f mat, ActiveVfx vfx,
+    private static void renderCleansingSpiral(VertexConsumer consumer, Matrix4f mat, ActiveVfx vfx,
+                                               float progress, float fade, boolean additive) {
+        if (!additive) return;
+        int alpha = (int) (200 * Math.min(progress * 6, fade * 3));
+        if (alpha < 4) return;
+        for (int strand = 0; strand < 2; strand++) {
+            Vec3 previous = null;
+            for (int i = 0; i <= 16; i++) {
+                double t = progress - 0.012 * (16 - i);
+                if (t < 0) continue;
+                double angle = Math.PI * (strand + 3 * t);
+                double radius = vfx.radius * (0.8 + 0.2 * Math.sin(Math.PI * t));
+                Vec3 point = vfx.start.add(Math.cos(angle) * radius, 0.1 + 1.9 * t, Math.sin(angle) * radius);
+                if (previous != null) drawRibbonSegment3D(consumer, mat, previous, point, 0.025f,
+                        strand == 0 ? 255 : 142, strand == 0 ? 177 : 230, 255, alpha * i / 16);
+                previous = point;
+            }
+        }
+    }
+
+    private static void renderZoltraakImpact(VertexConsumer consumer, Matrix4f mat, ActiveVfx vfx,
                                                 float progress, float fade, boolean additive) {
         if (!additive) return;
         int alpha = Mth.clamp((int) (245 * fade), 0, 255);
         if (alpha <= 6) return;
 
-        Vec3 right = new Vec3(1, 0, 0);
-        Vec3 up = new Vec3(0, 1, 0);
-        // Destello blanco puro central + toque rojizo en anillo exterior
-        drawCrossSpark3D(consumer, mat, vfx.start, right, up, 0.42f * (0.4f + progress * 0.8f), 255, 255, 255, alpha);
-        drawOrientedRing3D(consumer, mat, vfx.start, new Vec3(0, 1, 0), 0.25f + progress * 0.55f, 0.10f, 16, 255, 115, 120, (int) (alpha * 0.75f));
+        boolean rapid = "zoltraak_rapid_impact".equals(vfx.spellId);
+        Vec3 normal = vfx.end.subtract(vfx.start);
+        if (normal.lengthSqr() < 1e-6) normal = new Vec3(0, 1, 0);
+        else normal = normal.normalize();
+        Vec3 right = normal.cross(Math.abs(normal.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(normal);
+        float radius = vfx.radius * (0.2f + 0.8f * (1 - fade * fade));
+        drawCrossSpark3D(consumer, mat, vfx.start, right, up, vfx.radius * 0.6f * fade, 255, 255, 255, alpha);
+        drawOrientedRing3D(consumer, mat, vfx.start, normal, radius, 0.10f * fade, 24,
+                rapid ? 255 : 135, rapid ? 115 : 225, rapid ? 120 : 255, (int) (alpha * 0.75f));
 
         Random rand = new Random(vfx.seed);
         for (int i = 0; i < 6; i++) {
