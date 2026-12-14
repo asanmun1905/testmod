@@ -292,11 +292,11 @@ public class ModConfig {
         b.pop();
 
         b.push("rapid");
-        ZOLTRAAK_RAPID_CIRCLE_COUNT = b.comment("Número de círculos mágicos en esfera alrededor del lanzador (6-10 recomendado).")
+        ZOLTRAAK_RAPID_CIRCLE_COUNT = b.comment("Número de círculos mágicos en el arco frontal (6-10 recomendado).")
                 .defineInRange("circleCount", 8, 3, 16);
-        ZOLTRAAK_RAPID_DAMAGE = b.comment("Daño por rayo guiado de Zoltraak Rapid.")
+        ZOLTRAAK_RAPID_DAMAGE = b.comment("Daño por disparo de Zoltraak Rapid.")
                 .defineInRange("damage", 13.0, 1.0, 100.0);
-        ZOLTRAAK_RAPID_RANGE = b.comment("Alcance máximo de búsqueda y disparo de Zoltraak Rapid.")
+        ZOLTRAAK_RAPID_RANGE = b.comment("Recorrido máximo por proyectil de Zoltraak Rapid.")
                 .defineInRange("range", 48.0, 12.0, 96.0);
         ZOLTRAAK_RAPID_GLOW_INTENSITY = b.comment("Intensidad de glow de los rayos Rapid.")
                 .defineInRange("glowIntensity", 1.35, 0.2, 4.0);

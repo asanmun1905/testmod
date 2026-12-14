@@ -146,15 +146,15 @@ public class CastingCircleRenderer {
         for (Player player : mc.level.players()) {
             if (player.isUsingItem() && player.getUseItem().getItem() instanceof StaffItem staff) {
                 // El círculo mágico canónico solo pertenece a Zoltraak (todas sus variantes)
-                String activeSpell = ClientWizardData.getSelectedSpell();
+                String sustained = com.frieren.magic.client.renderer.SpellEffectRenderer.getSustainedSpell(player.getUUID());
+                String activeSpell = sustained == null && player == mc.player
+                        ? ClientWizardData.getSelectedSpell() : sustained;
                 if (activeSpell != null && activeSpell.startsWith("zoltraak")) {
                     int useTicks = player.getTicksUsingItem();
                     float castSpeed = staff.getCastSpeedModifier();
                     float age = useTicks + partialTick;
 
                     // Comprobar qué variante está activa (single, rapid, large)
-                    String sustained = com.frieren.magic.client.renderer.SpellEffectRenderer.getSustainedSpell(player.getUUID());
-                    boolean firing = sustained != null && sustained.startsWith("zoltraak");
                     String variant = "single";
                     if (sustained != null) {
                         if (sustained.contains("rapid")) variant = "rapid";
@@ -162,7 +162,7 @@ public class CastingCircleRenderer {
                     }
 
                     if ("rapid".equals(variant)) {
-                        // Rapid: solo se renderizan los círculos en esfera que aparecen al disparar (ver abajo)
+                        // Rapid: solo se renderizan los círculos frontales que aparecen al disparar (ver abajo)
                     } else if ("large".equals(variant)) {
                         // Large: círculo mágico vertical blanco (~3.5 bloques de diámetro) a 2.5 bloques delante
                         Vec3 eyePos = player.getEyePosition(partialTick);
@@ -236,14 +236,14 @@ public class CastingCircleRenderer {
             }
         }
 
-        // Renderizar círculos mágicos en esfera al disparar en modo Zoltraak Rapid
+        // Renderizar círculos mágicos frontales al disparar en modo Zoltraak Rapid
         for (float[] c : com.frieren.magic.client.renderer.SpellEffectRenderer.getRapidZoltraakCircles(partialTick)) {
             Vec3 pos = new Vec3(c[0], c[1], c[2]);
             Vec3 dir = new Vec3(c[3], c[4], c[5]).normalize();
             float baseRadius = c[6];
             float progress = c[7];
 
-            float popScale = Math.min(1.0f, progress * 4.5f);
+            float popScale = 1.0f - 0.6f * (float) Math.pow(Math.max(0, 1 - progress * 5), 3);
             float fade = 1.0f - Math.max(0.0f, (progress - 0.55f) / 0.45f);
             int alpha = (int) ((bloom ? 150 : 245) * fade);
             if (alpha <= 6) continue;

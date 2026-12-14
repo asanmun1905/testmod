@@ -154,10 +154,13 @@ public class BarrierLevelRenderer {
 
     // Hexágonos desprendidos al recibir daño / perder maná
     static void clearEffects() {
+        OPENED.clear();
+        lastRenderTime = 0;
         LAST_INTEGRITY.clear();
         DETACHED_HEXES.clear();
     }
 
+    private static final java.util.Map<Integer, Integer> OPENED = new java.util.HashMap<>();
     private static final java.util.Map<Integer, Float> LAST_INTEGRITY = new java.util.concurrent.ConcurrentHashMap<>();
     private static final List<DetachedHex> DETACHED_HEXES = new java.util.concurrent.CopyOnWriteArrayList<>();
 
@@ -192,6 +195,14 @@ public class BarrierLevelRenderer {
         float dt = (now - lastRenderTime) / 1000.0f;
         if (lastRenderTime == 0 || dt > 0.25f) dt = 0.016f;
         lastRenderTime = now;
+        if (mc.isPaused()) dt = 0;
+        OPENED.keySet().removeIf(id -> {
+            var entity = mc.level.getEntity(id);
+            boolean active = entity instanceof Player p ? DefensiveBarrierSpell.isBarrierActive(p.getUUID())
+                    : entity instanceof com.frieren.magic.entity.SpellCasterDummyEntity d && d.isDefensiveBarrierActive();
+            if (!active) LAST_INTEGRITY.remove(id);
+            return !active;
+        });
         pulsePhase = (pulsePhase + dt * 1.8f) % ((float)(Math.PI * 2));
 
         updateDetachedHexes(dt);
@@ -330,7 +341,9 @@ public class BarrierLevelRenderer {
         int green = glowPass ? 235 : (int)(220 + pulse * 35);
         int blue = 255;
 
-        float prevIntegrity = trackDetachment ? LAST_INTEGRITY.getOrDefault(player.getId(), 1.0f) : integrity;
+        int opened = OPENED.computeIfAbsent(player.getId(), id -> player.tickCount);
+        float age = player.tickCount - opened + partialTick;
+        float prevIntegrity = trackDetachment ? LAST_INTEGRITY.computeIfAbsent(player.getId(), id -> integrity) : integrity;
         boolean droppedEnough = trackDetachment && (integrity < prevIntegrity - 0.003f);
         if (droppedEnough) {
             LAST_INTEGRITY.put(player.getId(), integrity);
@@ -368,7 +381,14 @@ public class BarrierLevelRenderer {
             }
             if (presence <= 0.08f) continue;
 
-            drawHexCell(mat, consumer, cx, cy, cz, R, H, red, green, blue, (int)(alpha * presence));
+            // Stagger the facets from the centre out, with a short glint on each leading edge.
+            float open = Mth.clamp((age - distFromCenter * 1.65f) / 2.4f, 0, 1);
+            if (open <= 0) continue;
+            float size = 1 - (1 - open) * (1 - open);
+            float glint = 4 * open * (1 - open);
+            int opacity = Math.min(255, (int) ((alpha * (glowPass ? 0.62f : 0.88f) + 115 * glint) * presence * size));
+            drawHexCell(mat, consumer, cx, cy, cz, R * size, H * size,
+                    (int) Mth.lerp(glint, (float) red, 255f), green, blue, opacity);
         }
 
         poseStack.popPose();

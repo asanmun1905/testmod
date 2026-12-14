@@ -45,8 +45,8 @@ public class SeeThroughSpell implements Spell {
         if (!(level instanceof ServerLevel serverLevel)) return;
 
         double radius = 48.0;
-        AABB detectBox = new AABB(player.blockPosition()).inflate(radius);
-        List<LivingEntity> detected = serverLevel.getEntitiesOfClass(LivingEntity.class, detectBox, e -> e != player && e.isAlive());
+        AABB detectBox = player.getBoundingBox().inflate(radius);
+        List<LivingEntity> detected = serverLevel.getEntitiesOfClass(LivingEntity.class, detectBox, e -> e != player && e.isAlive() && e.distanceToSqr(player) <= radius * radius);
 
         // Otorgar brillo espectral a todas las criaturas para ver sus núcleos de maná a través de muros y tierra
         int duration = 600; // 30 segundos
@@ -59,7 +59,7 @@ public class SeeThroughSpell implements Spell {
 
         // Partículas místicas de percepción sensorial + VFX 3D
         com.frieren.magic.network.ModNetworking.sendSpellVfx(
-                serverLevel, "see_through", player.position(), player.position(), 18.0f, 20
+                serverLevel, "see_through", player.position(), player.position(), (float) radius, 32
         );
         serverLevel.sendParticles(ParticleTypes.ENCHANT, player.getX(), player.getEyeY(), player.getZ(), 30, 0.5, 0.5, 0.5, 0.1);
 

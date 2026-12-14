@@ -211,20 +211,9 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         int circleCount = Math.max(3, ModConfig.ZOLTRAAK_RAPID_CIRCLE_COUNT.get());
         int slot = (this.tickCount / 3) % circleCount;
 
-        Vec3 eyePos = this.getEyePosition();
-        Vec3 look = this.getLookAngle().normalize();
-        Vec3 worldUp = Math.abs(look.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 right = look.cross(worldUp).normalize();
-
-        double frac = (slot + 0.5) / circleCount;
-        double azimuth = (slot * 2.399963) + (this.tickCount * 0.05);
-        double elevation = Math.toRadians(-10.0 + frac * 68.0);
-        double domeRadius = 2.0 + (slot % 3) * 0.45;
-
-        Vec3 radialHoriz = look.scale(Math.cos(azimuth)).add(right.scale(Math.sin(azimuth)));
-        Vec3 sphereOffset = radialHoriz.scale(Math.cos(elevation) * domeRadius)
-                .add(0.0, Math.sin(elevation) * domeRadius + 0.25, 0.0);
-        Vec3 muzzle = eyePos.add(sphereOffset);
+        Vec3 look = getLookAngle().normalize();
+        Vec3 muzzle = com.frieren.magic.spell.ZoltraakSpell.rapidOrigin(this, look, slot, circleCount);
+        if (muzzle == null) return;
 
         ZoltraakProjectileEntity proj = new ZoltraakProjectileEntity(serverLevel, this, 0.0f, false);
         proj.setRapid(true);
@@ -232,6 +221,6 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         proj.shoot(look.x, look.y, look.z, 2.4f, 0.01f);
         serverLevel.addFreshEntity(proj);
 
-        ModNetworking.sendSpellVfx(serverLevel, "zoltraak_rapid_circle", muzzle, muzzle.add(look), 0.25f, 14);
+        ModNetworking.sendSpellVfx(serverLevel, "zoltraak_rapid_circle", muzzle, muzzle.add(look), slot == 0 ? 0.46f : 0.32f, 14);
     }
 }

@@ -22,7 +22,7 @@ void main() {
     float n = sin(UV0.x * 28.0 - t * 6.5 + sin(ang * 3.0)) * 0.55
             + cos(UV0.x * 13.0 + t * 3.8 - cos(ang * 5.0)) * 0.45;
     float breath = 1.0 + 0.25 * sin(t * 18.85);
-    float amp = 0.085 * breath * smoothstep(0.0, 0.08, UV0.x) * smoothstep(1.0, 0.95, UV0.x);
+    float amp = 0.085 * breath * smoothstep(0.0, 0.08, UV0.x) * (1.0 - smoothstep(0.95, 1.0, UV0.x));
     vec3 displacedPos = Position + worldNormal * (n * amp);
 
     vec4 mvPos = ModelViewMat * vec4(displacedPos, 1.0);

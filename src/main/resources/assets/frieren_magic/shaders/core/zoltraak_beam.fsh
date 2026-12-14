@@ -29,28 +29,19 @@ float noise(vec2 p) {
 
 void main() {
     float r = abs(texCoord0.y - 0.5) * 2.0;
-    float endFade = smoothstep(0.0, 0.01, texCoord0.x) * smoothstep(1.0, 0.985, texCoord0.x);
-
-    float flow = GameTime * 480.0;
-    float pulse = 0.94 + 0.06 * sin(GameTime * 320.0);
-    float n1 = noise(vec2(texCoord0.x * 26.0 - flow, texCoord0.y * 8.0));
-    float n2 = noise(vec2(texCoord0.x * 58.0 - flow * 1.5, texCoord0.y * 16.0 + 3.7));
-    float edgeNoise = (n1 * 0.6 + n2 * 0.4 - 0.5) * 0.14;
-
-    // Núcleo BLANCO puro (R=G=B, sobreexpuesto >1 para bloom) + borde eléctrico solo en los filos
-    float core = smoothstep(0.52, 0.22, r + edgeNoise * 0.35);
-    float blueEdge = smoothstep(0.95, 0.45, r + edgeNoise) * (1.0 - core * 0.85);
-    float outerFade = exp(-r * 3.1) * (0.55 + 0.35 * n2);
-
-    float alpha = clamp((core * 1.15 + blueEdge * 0.78 + outerFade * 0.35) * endFade, 0.0, 1.0) * vertexColor.a;
-    if (alpha < 0.01) {
-        discard;
-    }
-
-    vec3 pureWhite = vec3(1.0, 1.0, 1.0) * max(1.0, GlowIntensity) * pulse;
-    vec3 edgeRgb = EdgeColor * (0.78 + 0.28 * n1) * pulse;
-    vec3 finalRgb = mix(edgeRgb, pureWhite, clamp(core * 1.35, 0.0, 1.0));
-
-    // ADDITIVE_TRANSPARENCY usa blend (ONE, ONE): premultiplicar RGB por alpha para que el borde se desvanezca suave
-    fragColor = vec4(finalRgb * alpha, alpha) * ColorModulator;
+    float x = texCoord0.x;
+    float endFade = smoothstep(0.0, 0.006, x) * (1.0 - smoothstep(0.987, 1.0, x));
+    float seconds = GameTime * 1200.0;
+    float ripple = noise(vec2(x * 31.0 - seconds * 7.0, texCoord0.y * 6.0));
+    float thread = noise(vec2(x * 14.0 - seconds * 9.0, texCoord0.y * 13.0));
+    float edge = r + (ripple - 0.5) * 0.08;
+    float aa = clamp(fwidth(r) * 0.5, 0.012, 0.18);
+    float core = 1.0 - smoothstep(0.22 - aa, 0.24 + aa, edge);
+    float fringe = 1.0 - smoothstep(0.26, 0.46 + aa, edge);
+    float halo = (1.0 - smoothstep(0.25, 1.0, r)) * 0.22;
+    float glint = smoothstep(0.66, 0.91, thread) * (1.0 - smoothstep(0.0, 0.09 + aa, abs(edge - 0.53)));
+    float alpha = min(1.0, core + 0.54 * fringe + halo + 0.42 * glint) * endFade * vertexColor.a;
+    vec3 pearl = mix(EdgeColor, vec3(0.83, 0.81, 1.0), 0.36 + 0.18 * ripple);
+    vec3 rgb = mix(pearl, vec3(1.0) * GlowIntensity, core);
+    fragColor = vec4(rgb * alpha, alpha) * ColorModulator;
 }

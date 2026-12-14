@@ -61,7 +61,15 @@ public class ZoltraakSpell implements Spell {
         if (!(level instanceof ServerLevel serverLevel)) return;
 
         String variant = getActiveVariant(player);
-        if (activeTicks == 0 || activeTicks % 8 == 0) {
+        var cast = player.getData(ModAttachments.MAGIC_SESSION).staff;
+        if (cast != null) {
+            if (!variant.equals(cast.beamVariant)) {
+                cast.beamVariant = variant;
+                cast.variantStartedAt = activeTicks;
+            }
+            activeTicks -= cast.variantStartedAt;
+        }
+        if (activeTicks % 8 == 0) {
             ModNetworking.syncSustainedCast(player, "zoltraak_" + variant, true);
         }
 
@@ -69,27 +77,14 @@ public class ZoltraakSpell implements Spell {
         Vec3 look = player.getLookAngle().normalize();
 
         if ("rapid".equals(variant)) {
-            // Variant 2: Rapid Fire — 6-10 magic circles distributed in a dome/sphere around the caster
+            // One seal opens every three ticks across the forward arc.
             if (activeTicks % 3 == 0) {
                 int circleCount = Math.max(3, com.frieren.magic.ModConfig.ZOLTRAAK_RAPID_CIRCLE_COUNT.get());
                 int slot = (activeTicks / 3) % circleCount;
-                double rapidRange = com.frieren.magic.ModConfig.ZOLTRAAK_RAPID_RANGE.get();
                 float rapidDmg = com.frieren.magic.ModConfig.ZOLTRAAK_RAPID_DAMAGE.get().floatValue();
 
-                Vec3 worldUp = Math.abs(look.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-                Vec3 right = look.cross(worldUp).normalize();
-                Vec3 up = right.cross(look).normalize();
-
-                // Distribución esférica en cúpula alrededor del lanzador (espaciado áureo + elevación)
-                double frac = (slot + 0.5) / circleCount;
-                double azimuth = (slot * 2.399963) + (activeTicks * 0.05);
-                double elevation = Math.toRadians(-10.0 + frac * 68.0);
-                double domeRadius = 2.0 + (slot % 3) * 0.45;
-
-                Vec3 radialHoriz = look.scale(Math.cos(azimuth)).add(right.scale(Math.sin(azimuth)));
-                Vec3 sphereOffset = radialHoriz.scale(Math.cos(elevation) * domeRadius)
-                        .add(0.0, Math.sin(elevation) * domeRadius + 0.25, 0.0);
-                Vec3 muzzle = eyePos.add(sphereOffset);
+                Vec3 muzzle = rapidOrigin(player, look, slot, circleCount);
+                if (muzzle == null) return;
 
                 // Todos los disparos de Rapid van paralelos en la dirección exacta a la que apunta el jugador
                 Vec3 shotDir = look;
@@ -101,8 +96,8 @@ public class ZoltraakSpell implements Spell {
                 proj.shoot(shotDir.x, shotDir.y, shotDir.z, speed, 0.01f);
                 level.addFreshEntity(proj);
 
-                // Círculo mágico pequeño (~0.5 bloques de diámetro) en la cúpula con aparición escalonada
-                ModNetworking.sendSpellVfx(serverLevel, "zoltraak_rapid_circle", muzzle, muzzle.add(shotDir), 0.25f, 14);
+                // El sello central es mayor que los laterales.
+                ModNetworking.sendSpellVfx(serverLevel, "zoltraak_rapid_circle", muzzle, muzzle.add(shotDir), slot == 0 ? 0.46f : 0.32f, 14);
 
                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 0.85f, 1.85f);
@@ -119,15 +114,22 @@ public class ZoltraakSpell implements Spell {
             Vec3 right = look.cross(worldUp).normalize();
             Vec3 up = right.cross(look).normalize();
             double handSign = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) ? 1.0 : -1.0;
-            start = eyePos.add(look.scale(1.15)).add(right.scale(handSign * 0.36)).add(up.scale(-0.18));
+            start = eyePos.add(look.scale(1.45)).add(right.scale(handSign * 0.28)).add(up.scale(-0.14));
         }
         double maxRange = isLarge
                 ? com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_RANGE.get()
                 : com.frieren.magic.ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
-        Vec3 reach = eyePos.add(look.scale(maxRange));
-
-        BlockHitResult hit = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        Vec3 end = (hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : reach;
+        BlockHitResult hit = trace(player, eyePos, look, maxRange);
+        Vec3 limit = hit.getLocation();
+        if (limit.subtract(start).dot(look) <= 0) return;
+        double distance = start.distanceTo(limit);
+        double length = isLarge ? BeamTiming.length(distance, activeTicks / 20.0,
+                com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_CHARGE_SEC.get(),
+                com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_EXPAND_SPEED.get()) : distance;
+        if (length <= 0) return;
+        Vec3 end = isLarge ? start.add(look.scale(length)) : limit;
+        int firstTick = isLarge ? (int) Math.ceil(20 * com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_CHARGE_SEC.get()) : 0;
+        activeTicks -= firstTick;
 
         if (activeTicks == 0) {
             serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -154,7 +156,9 @@ public class ZoltraakSpell implements Spell {
 
             AABB beamBox = new AABB(start, end).inflate(hitRadius + 0.5);
             List<LivingEntity> targets = serverLevel.getEntitiesOfClass(LivingEntity.class, beamBox,
-                    e -> e != player && e.isAlive() && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
+                    e -> e != player && e.isAlive()
+                            && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
+                            && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
             for (LivingEntity target : targets) {
                 DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, isLarge ? "zoltraak_large" : "zoltraak_single", look);
                 MagicPractice.hit(player, target, serverLevel.damageSources().magic(), tickDamage);
@@ -167,7 +171,7 @@ public class ZoltraakSpell implements Spell {
             }
         }
 
-        if (isLarge && activeTicks % 4 == 0 && hit.getType() != HitResult.Type.MISS) {
+        if (isLarge && length >= distance && activeTicks % 4 == 0 && hit.getType() != HitResult.Type.MISS) {
             ModNetworking.sendSpellVfx(serverLevel, "zoltraak_large_sparks", end, end, 1.4f, 8);
             serverLevel.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                             ParticleTypes.BLOCK, level.getBlockState(hit.getBlockPos())),
@@ -175,6 +179,27 @@ public class ZoltraakSpell implements Spell {
         }
         serverLevel.sendParticles(isLarge ? ParticleTypes.END_ROD : ParticleTypes.ELECTRIC_SPARK,
                 end.x, end.y, end.z, isLarge ? 8 : 4, 0.45, 0.45, 0.45, 0.08);
+    }
+
+    /** Alternating lateral seals stay in front even when aiming vertically. */
+    @javax.annotation.Nullable
+    public static Vec3 rapidOrigin(LivingEntity caster, Vec3 look, int slot, int count) {
+        Vec3 eye = caster.getEyePosition();
+        Vec3 right = look.cross(Math.abs(look.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(look).normalize();
+        int pair = (slot + 1) / 2;
+        double fraction = pair / (double) Math.max(1, count / 2);
+        double lateral = slot == 0 ? 0 : (slot % 2 == 1 ? 1 : -1) * (0.65 + 1.05 * fraction);
+        double height = slot == 0 ? 0 : 0.24 + 0.95 * Math.cos(pair * 2.4);
+        Vec3 origin = eye.add(look.scale(2.15 - fraction * 0.55)).add(right.scale(lateral)).add(up.scale(height));
+        Vec3 offset = origin.subtract(eye);
+        if (trace(caster, eye, offset.normalize(), offset.length()).getType() != HitResult.Type.MISS) return null;
+        return origin;
+    }
+
+    public static BlockHitResult trace(LivingEntity caster, Vec3 eye, Vec3 look, double range) {
+        return caster.level().clip(new ClipContext(eye, eye.add(look.scale(range)),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
     }
 
     private static double distanceToSegment(Vec3 p, Vec3 a, Vec3 b) {
@@ -228,14 +253,15 @@ public class ZoltraakSpell implements Spell {
             Vec3 eyePos = player.getEyePosition();
             Vec3 look = player.getLookAngle().normalize();
             Vec3 start = eyePos.add(look.scale(2.5));
-            Vec3 reach = eyePos.add(look.scale(maxRange));
-            BlockHitResult hit = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            Vec3 end = (hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : reach;
+            Vec3 end = trace(player, eyePos, look, maxRange).getLocation();
+            if (end.subtract(start).dot(look) <= 0) return;
 
             if (level instanceof ServerLevel sl) {
                 AABB beamBox = new AABB(start, end).inflate(hitRadius + 0.5);
                 List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, beamBox,
-                        e -> e != player && e.isAlive() && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
+                        e -> e != player && e.isAlive()
+                            && e.getBoundingBox().getCenter().subtract(end).dot(look) <= 0
+                            && distanceToSegment(e.getBoundingBox().getCenter(), start, end) <= hitRadius);
                 for (LivingEntity target : targets) {
                     DefensiveBarrierSpell.notifyBarrierSpellHit(sl, target, "zoltraak_large", look);
                     MagicPractice.hit(player, target, sl.damageSources().magic(), damage);
@@ -252,7 +278,7 @@ public class ZoltraakSpell implements Spell {
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 2.2f, 0.95f);
         } else if ("rapid".equals(variant)) {
-            // Variant 2: Rapid Fire volley (3 fast homing projectiles)
+            // Variant 2: three-shot volley
             float damage = com.frieren.magic.ModConfig.ZOLTRAAK_RAPID_DAMAGE.get().floatValue() + (chargeRatio * 10.0f);
             float speed = 2.4f * velocityModifier;
             Vec3 look = player.getLookAngle();

@@ -17,6 +17,8 @@ public final class PlayerMagicSession {
         public final HeldItem item;
         public final long startedAt;
         public int activeTicks;
+        public String beamVariant;
+        public int variantStartedAt;
 
         public StaffCast(Spell spell, HeldItem item, long startedAt) {
             this.spell = spell;

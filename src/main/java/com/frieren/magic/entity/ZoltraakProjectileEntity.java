@@ -25,6 +25,7 @@ public class ZoltraakProjectileEntity extends ThrowableItemProjectile {
     private static final EntityDataAccessor<Boolean> DATA_RAPID =
             SynchedEntityData.defineId(ZoltraakProjectileEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private double distanceTravelled;
     private float damage = 12.0f;
     private boolean isPiercing = false;
     public final List<Vec3> clientTrail = new ArrayList<>();
@@ -62,6 +63,20 @@ public class ZoltraakProjectileEntity extends ThrowableItemProjectile {
 
     @Override
     public void tick() {
+        Vec3 before = position();
+        double range = isRapid() ? com.frieren.magic.ModConfig.ZOLTRAAK_RAPID_RANGE.get()
+                : com.frieren.magic.ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
+        if (!level().isClientSide) {
+            double remaining = range - distanceTravelled;
+            if (remaining <= 1e-6) {
+                discard();
+                return;
+            }
+            // Shorten the final step before Minecraft checks collisions.
+            if (getDeltaMovement().lengthSqr() > remaining * remaining) {
+                setDeltaMovement(getDeltaMovement().normalize().scale(remaining));
+            }
+        }
         super.tick();
         if (isRemoved()) return;
         if (this.level().isClientSide) {
@@ -73,6 +88,11 @@ public class ZoltraakProjectileEntity extends ThrowableItemProjectile {
             return;
         }
 
+        distanceTravelled += before.distanceTo(position());
+        if (distanceTravelled >= range - 1e-6) {
+            discard();
+            return;
+        }
         if (this.level() instanceof ServerLevel serverLevel) {
             if (!isRapid()) {
                 serverLevel.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY(), this.getZ(), 1, 0.02, 0.02, 0.02, 0.01);
@@ -83,6 +103,24 @@ public class ZoltraakProjectileEntity extends ThrowableItemProjectile {
         if (this.tickCount > 100) {
             this.discard();
         }
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putDouble("Travelled", distanceTravelled);
+        tag.putBoolean("Rapid", isRapid());
+        tag.putFloat("SpellDamage", damage);
+        tag.putBoolean("Piercing", isPiercing);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        distanceTravelled = Math.max(0, tag.getDouble("Travelled"));
+        setRapid(tag.getBoolean("Rapid"));
+        if (tag.contains("SpellDamage")) damage = tag.getFloat("SpellDamage");
+        isPiercing = tag.getBoolean("Piercing");
     }
 
     private void showImpact(ServerLevel level, Vec3 point, Vec3 normal) {

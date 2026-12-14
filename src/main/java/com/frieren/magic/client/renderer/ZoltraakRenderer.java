@@ -97,8 +97,8 @@ public class ZoltraakRenderer extends EntityRenderer<ZoltraakProjectileEntity> {
         VertexConsumer consumer = bufferSource.getBuffer(FrierenShaders.getZoltraakBeamRenderType());
         Matrix4f mat = poseStack.last().pose();
 
-        float headHalfWidth = rapid ? 0.34f : 0.34f;
-        float tailHalfWidth = rapid ? 0.10f : 0.10f;
+        float headHalfWidth = rapid ? 0.18f : 0.32f;
+        float tailHalfWidth = rapid ? 0.038f : 0.09f;
         int n = pts.size();
         for (int i = 0; i < n - 1; i++) {
             float u0 = (float) i / (n - 1);

@@ -1108,13 +1108,14 @@ public class SpellEffectRenderer {
             Vec3 look = caster.getViewVector(partialTick).normalize();
             Vec3 start = getSingleCircleCenter(caster, partialTick);
             double range = com.frieren.magic.ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
-            Vec3 end = clipBlockAndMob(mc.level, start, look, range, caster);
+            Vec3 end = zoltraakEnd(caster, look, range, partialTick);
+            if (end.subtract(start).dot(look) <= 0) continue;
 
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
 
-            float hw = 0.45f;
+            float hw = 0.32f;
             int segs = 24;
             for (int i = 0; i < segs; i++) {
                 float t0 = (float) i / segs;
@@ -1140,9 +1141,9 @@ public class SpellEffectRenderer {
 
             Vec3 eyePos = caster.getEyePosition(partialTick);
             Vec3 look = caster.getViewVector(partialTick).normalize();
-            Vec3 start = eyePos.add(look.scale(2.72));
+            Vec3 start = eyePos.add(look.scale(2.5));
             double range = com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_RANGE.get();
-            Vec3 end = clipBlockAndMob(mc.level, start, look, range, caster);
+            Vec3 end = zoltraakEnd(caster, look, range, partialTick);
             double fullLen = start.distanceTo(end);
 
             float elapsedSec = (caster instanceof Player)
@@ -1154,7 +1155,9 @@ public class SpellEffectRenderer {
                 continue;
             }
             float beamSec = (caster instanceof Player) ? (elapsedSec - chargeSec) : elapsedSec;
-            double curLen = Math.min(fullLen, Math.max(0.5, beamSec * expandSpeed));
+            double curLen = com.frieren.magic.spell.BeamTiming.length(fullLen, elapsedSec,
+                    caster instanceof Player ? chargeSec : 0, expandSpeed);
+            if (end.subtract(start).dot(look) <= 0) continue;
             float expandProgress = (float) Mth.clamp(curLen / Math.max(fullLen, 1.0), 0.0, 1.0);
             float initialPulse = 1.0f + 0.08f * (float) Math.exp(-beamSec * 6.0f);
             Vec3 curEnd = start.add(look.scale(curLen));
@@ -1752,10 +1755,9 @@ public class SpellEffectRenderer {
                 } else {
                     // Single: solo destello limpio en el impacto (sin bola en el origen)
                     if (additive) {
-                        Vec3 start = getSingleCircleCenter(caster, partialTick);
                         double range = com.frieren.magic.ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
-                        Vec3 reach = start.add(look.scale(range));
-                        Vec3 end = clipBlockAndMob(mc.level, start, look, range, caster);
+                        Vec3 reach = eyePos.add(look.scale(range));
+                        Vec3 end = zoltraakEnd(caster, look, range, partialTick);
                         if (end.distanceToSqr(reach) > 0.05) {
                             float impactPulse = 0.75f + 0.25f * Mth.sin(age * 1.8f);
                             drawOrientedRing3D(consumer, mat, end.subtract(look.scale(0.08)), look,
@@ -1941,7 +1943,16 @@ public class SpellEffectRenderer {
                 case "flower_bed" -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 255, 160, 210, additive);
                 case "bronze_cleansing", "rust_clean" -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 255, 195, 90, additive);
                 case "mimic_detection" -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 235, 75, 75, additive);
-                case "see_through" -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 90, 235, 255, additive);
+                case "see_through" -> {
+                    if (additive) {
+                        float wave = Math.min(1, progress / 0.82f);
+                        int opacity = (int) (162 * Math.min(1, fade / 0.18f));
+                        drawRing3D(consumer, mat, vfx.start.add(0, 0.22, 0), vfx.radius * wave,
+                                0.12f, 96, 123, 236, 255, opacity);
+                        if (wave > 0.06f) drawRing3D(consumer, mat, vfx.start.add(0, 1.05, 0),
+                                vfx.radius * (wave - 0.06f), 0.05f, 96, 190, 245, 255, opacity / 2);
+                    }
+                }
                 default -> renderManaPulseDome(consumer, mat, vfx.start, vfx.radius, progress, fade, 160, 220, 255, additive);
             }
 
@@ -2483,6 +2494,11 @@ public class SpellEffectRenderer {
         }
     }
 
+    private static Vec3 zoltraakEnd(net.minecraft.world.entity.LivingEntity caster, Vec3 look,
+                                     double range, float partialTick) {
+        return com.frieren.magic.spell.ZoltraakSpell.trace(caster, caster.getEyePosition(partialTick), look, range).getLocation();
+    }
+
     private static Vec3 clipBlockAndMob(net.minecraft.world.level.Level level, Vec3 start, Vec3 look, double range, net.minecraft.world.entity.LivingEntity owner) {
         Vec3 reach = start.add(look.scale(range));
         BlockHitResult hit = level.clip(new ClipContext(start, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
@@ -2649,9 +2665,9 @@ public class SpellEffectRenderer {
 
             Vec3 eyePos = caster.getEyePosition(partialTick);
             Vec3 look = caster.getViewVector(partialTick).normalize();
-            Vec3 start = eyePos.add(look.scale(2.72));
-            Vec3 reach = start.add(look.scale(range));
-            Vec3 end = clipBlockAndMob(mc.level, start, look, range, caster);
+            Vec3 start = eyePos.add(look.scale(2.5));
+            Vec3 reach = eyePos.add(look.scale(range));
+            Vec3 end = zoltraakEnd(caster, look, range, partialTick);
             boolean hasImpact = end.distanceToSqr(reach) > 0.05;
             double fullLen = start.distanceTo(end);
 
@@ -2661,7 +2677,9 @@ public class SpellEffectRenderer {
             if (caster instanceof Player && elapsedSec < chargeSec) continue;
 
             float beamSec = (caster instanceof Player) ? (elapsedSec - chargeSec) : elapsedSec;
-            double curLen = Math.min(fullLen, Math.max(0.5, beamSec * expandSpeed));
+            double curLen = com.frieren.magic.spell.BeamTiming.length(fullLen, elapsedSec,
+                    caster instanceof Player ? chargeSec : 0, expandSpeed);
+            if (end.subtract(start).dot(look) <= 0) continue;
             Vec3 curEnd = start.add(look.scale(curLen));
 
             poseStack.pushPose();
@@ -2687,8 +2705,8 @@ public class SpellEffectRenderer {
 
             Vec3 eyePos = caster.getEyePosition(partialTick);
             Vec3 look = caster.getViewVector(partialTick).normalize();
-            Vec3 start = eyePos.add(look.scale(2.72));
-            Vec3 end = clipBlockAndMob(mc.level, start, look, range, caster);
+            Vec3 start = eyePos.add(look.scale(2.5));
+            Vec3 end = zoltraakEnd(caster, look, range, partialTick);
             double fullLen = start.distanceTo(end);
 
             float elapsedSec = (caster instanceof Player)
@@ -2697,7 +2715,9 @@ public class SpellEffectRenderer {
             if (caster instanceof Player && elapsedSec < chargeSec) continue;
 
             float beamSec = (caster instanceof Player) ? (elapsedSec - chargeSec) : elapsedSec;
-            double curLen = Math.min(fullLen, Math.max(0.5, beamSec * expandSpeed));
+            double curLen = com.frieren.magic.spell.BeamTiming.length(fullLen, elapsedSec,
+                    caster instanceof Player ? chargeSec : 0, expandSpeed);
+            if (end.subtract(start).dot(look) <= 0) continue;
             Vec3 curEnd = start.add(look.scale(curLen));
 
             poseStack.pushPose();

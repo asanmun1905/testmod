@@ -49,7 +49,7 @@ void main() {
     // Motas blancas finas y sutiles solo en el borde de silueta que parecen "comer" el contorno
     float edgeMask = smoothstep(0.70, 0.96, fresnel);
     float motes = smoothstep(0.64, 0.82, n1 * 0.6 + n2 * 0.4) * edgeMask;
-    float fineRim = smoothstep(0.90, 0.99, fresnel) * 0.30;
+    float fineRim = smoothstep(0.68, 0.96, fresnel) * 0.88;
 
     // Crestas finas concéntricas en el frente mientras el haz se expande
     float frontCrest = 0.0;
@@ -59,10 +59,10 @@ void main() {
         frontCrest = frontZone * rings * 0.75;
     }
 
-    // Cuerpo negro absoluto (#000000) opaco sin iluminación ni glow; solo motas/crestas emiten luz blanca
-    float rimAmount = clamp(fineRim + motes * 0.85 + frontCrest, 0.0, 1.0);
-    vec3 col = mix(vec3(0.0), RimColor * clamp(GlowIntensity, 0.6, 2.0), rimAmount);
+    // Silueta oscura con borde luminoso y crestas de expansión
+    float rimAmount = clamp(fineRim + motes * 0.52 + frontCrest, 0.0, 1.0);
+    vec3 col = mix(vec3(0.012, 0.009, 0.028), RimColor * clamp(GlowIntensity, 0.6, 2.0), rimAmount);
 
-    float tipFade = smoothstep(1.0, 0.97, texCoord0.x);
+    float tipFade = 1.0 - smoothstep(0.97, 1.0, texCoord0.x);
     fragColor = vec4(col, fade * tipFade) * ColorModulator;
 }
