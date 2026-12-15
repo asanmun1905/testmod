@@ -15,5 +15,14 @@ void main() {
     film *= 1.0 + 3.2 * impact;
     float alpha = min(1.0, film + .75 * seam + .25 * glow);
     vec3 rgb = mix(vec3(.12,.73,.85), vertexColor.rgb, .8 * seam + .2 * glow);
+    if (vertexColor.g < .75) {
+        vec2 q = texCoord0 - .5;
+        float split = q.x - .32 * q.y + .14 * abs(q.y) + .043 * sin(q.y * 19.0);
+        if (vertexColor.g < .5 && ((vertexColor.g < .25) != (split < 0.0))) discard;
+        float branch = abs(q.y - .15 - .48 * q.x) + max(0.0, -q.x);
+        float fissure = (1.0 - smoothstep(.003, .012 + aa * .3, min(abs(split), branch))) * step(d, 0.0);
+        rgb = mix(vec3(rgb.r, .94, 1.0), vec3(.92,1.0,1.0), fissure);
+        alpha = max(alpha, .94 * fissure);
+    }
     fragColor = vec4(rgb, alpha * vertexColor.a) * ColorModulator;
 }

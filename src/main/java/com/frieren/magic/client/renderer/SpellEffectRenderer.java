@@ -338,6 +338,10 @@ public class SpellEffectRenderer {
         for (var fx : ACTIVE_EFFECTS) {
             if (!fx.spellId.startsWith("barrier_hit_") || fx.start.distanceToSqr(point) > 10) continue;
             float age = fx.ageTicks + partialTick;
+            if ("barrier_hit_zoltraak_large".equals(fx.spellId)) {
+                pulse = Math.max(pulse, .82f * Math.max(0, 1 - age / 8));
+                continue;
+            }
             double offset = fx.start.distanceTo(point) - age * .34;
             pulse = Math.max(pulse, (float)Math.max(0, 1 - Math.abs(offset) * 1.65) * Math.max(0, 1 - age / 10));
         }
@@ -1998,7 +2002,7 @@ public class SpellEffectRenderer {
             Matrix4f mat = poseStack.last().pose();
 
             switch (vfx.spellId) {
-                case "judradjim" -> renderJudradjim(consumer, mat, vfx, progress, fade, additive);
+                case "judradjim", "judradjim_impact" -> renderJudradjim(consumer, mat, vfx, progress, fade, additive);
                 case "zoltraak_large" -> renderZoltraakLargeVfx(consumer, mat, vfx, progress, fade, additive);
                 case "zoltraak_large_sparks" -> renderZoltraakLargeImpactSparks(consumer, mat, vfx, progress, fade, additive);
                 case "textile_cleansing" -> renderCleansingSpiral(consumer, mat, vfx, progress, fade, additive);
@@ -2054,8 +2058,22 @@ public class SpellEffectRenderer {
         int alpha = (int) (240 * fade);
         if (alpha <= 4) return;
 
-        if (progress * vfx.durationTicks < BeamTiming.BURST_TICKS) return;
-        progress = (progress * vfx.durationTicks - BeamTiming.BURST_TICKS) / Math.max(1, vfx.durationTicks - BeamTiming.BURST_TICKS);
+        if ("judradjim_impact".equals(vfx.spellId)) {
+            if (!additive) return;
+            Random rng = new Random(vfx.seed);
+            for (int i = 0; i < 22; i++) {
+                double a = i * 2.39996;
+                Vec3 dir = new Vec3(Math.cos(a), rng.nextDouble() * 1.4, Math.sin(a)).normalize();
+                double reach = vfx.radius * (.45 + rng.nextDouble() * .55) * Math.sqrt(progress);
+                Vec3 tip = vfx.end.add(dir.scale(reach));
+                Vec3 base = vfx.end.add(dir.scale(reach * progress));
+                drawRibbonSegment3D(consumer, mat, base, tip, .16f * fade, 158, 69, 255, alpha);
+                drawRibbonSegment3D(consumer, mat, base, tip, .05f * fade, 250, 229, 255, alpha);
+            }
+        } else {
+            if (progress * vfx.durationTicks < BeamTiming.BURST_TICKS) return;
+            progress = (progress * vfx.durationTicks - BeamTiming.BURST_TICKS) / Math.max(1, vfx.durationTicks - BeamTiming.BURST_TICKS);
+        }
         // Expanding electric impact rings at target
         float impactRadius = vfx.radius * (0.25f + progress * 0.95f);
         drawRing3D(consumer, mat, vfx.end.add(0, 0.15, 0), impactRadius, 0.45f, 24,
@@ -2472,7 +2490,7 @@ public class SpellEffectRenderer {
         double wave2 = amp2 * (Math.sin(0.37 * d + 1.9 * timeSec) * 0.6 + Math.cos(0.23 * d - 2.7 * timeSec) * 0.4);
         double globalPulse = pulseAmp * Math.sin(Math.PI * 2.0 * pulseHz * timeSec);
 
-        double radius = rBase * (1.0 + wave1 + wave2 + globalPulse);
+        double radius = rBase * (1.0 + .18 * wave1 + .32 * wave2 + .35 * globalPulse);
 
         // Frente redondeado mientras se expande
         if (expanding && x > 0.95) {
@@ -2487,6 +2505,15 @@ public class SpellEffectRenderer {
         if ("LOW".equalsIgnoreCase(q)) return new int[]{32, 20};
         if ("MEDIUM".equalsIgnoreCase(q)) return new int[]{48, 32};
         return new int[]{56, 36};
+    }
+
+    // Periodic in azimuth, continuous between strips, zero at both caps.
+    private static double inkScale(double a, double d, double t, float seconds) {
+        double flow = d - seconds * 12;
+        double fold = Math.sin(3 * a + flow * .42 + Math.sin(5 * a - seconds * 3));
+        double ridge = Math.max(0, Math.sin(7 * a - flow * .68 + 1.7 * fold));
+        return 1 + Math.min(1, 12 * Math.min(t, 1 - t)) *
+                (.038 * fold + .092 * ridge * ridge * ridge + .017 * Math.cos(11 * a + flow * 1.17));
     }
 
     private static void drawZoltraakLargeTrumpet(VertexConsumer consumer, Matrix4f mat,
@@ -2527,10 +2554,10 @@ public class SpellEffectRenderer {
                 Vec3 n0 = right.scale(Math.cos(a0)).add(up.scale(Math.sin(a0)));
                 Vec3 n1 = right.scale(Math.cos(a1)).add(up.scale(Math.sin(a1)));
 
-                Vec3 p00 = c0.add(n0.scale(r0));
-                Vec3 p10 = c1.add(n0.scale(r1));
-                Vec3 p11 = c1.add(n1.scale(r1));
-                Vec3 p01 = c0.add(n1.scale(r0));
+                Vec3 p00 = c0.add(n0.scale(r0 * inkScale(a0, d0, t0, timeSec)));
+                Vec3 p10 = c1.add(n0.scale(r1 * inkScale(a0, d1, t1, timeSec)));
+                Vec3 p11 = c1.add(n1.scale(r1 * inkScale(a1, d1, t1, timeSec)));
+                Vec3 p01 = c0.add(n1.scale(r0 * inkScale(a1, d0, t0, timeSec)));
 
                 int nx0 = Mth.clamp((int) ((n0.x * 0.5 + 0.5) * 255.0), 0, 255);
                 int ny0 = Mth.clamp((int) ((n0.y * 0.5 + 0.5) * 255.0), 0, 255);
@@ -2947,12 +2974,12 @@ public class SpellEffectRenderer {
         for (int i = 0; i < count; i++) {
             double angle = i * 2.39996 + .18 * Math.sin(age * 2 + i);
             Vec3 radial = right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-            double wave = .5 + .5 * Math.sin(age * 9 + i * 7.3);
-            Vec3 root = hit.add(normal.scale(.81)).add(radial.scale(radius * .72));
+            double wave = .5 + .5 * Math.sin(age * 6 + i * 7.3 + Math.sin(age * 3.7 + i));
+            Vec3 root = hit.add(normal.scale(.48)).add(radial.scale(Math.min(1.65, radius * .55)));
             Vec3 tangent = normal.cross(radial).scale(Math.sin(i * 42.7 + age * 2));
             Vec3 bend = hit.add(normal.scale(.78)).add(radial.scale(radius * (1.05 + .32 * wave))).add(tangent);
             Vec3 tip = bend.add(normal.scale(.45 + wave * wave * 3)).add(radial.scale(1 + 3 * wave)).add(tangent);
-            float width = (float)(.27 + .42 * wave);
+            float width = (float)(.38 + .54 * wave);
             // Ink streams fan along the incident face, then peel back towards the caster.
             // Use one shared cross section per joint so the two chalk edges never separate.
             Vec3 left = null, rightEdge = null, innerL = null, innerR = null;
@@ -4108,9 +4135,7 @@ public class SpellEffectRenderer {
                     }
                 }
                 case "barrier_hit_zoltraak_large" -> {
-                    // The sustained beam supplies the main fan. Keep the impact on the incident side.
-                    drawOrientedRing3D(consumer, mat, center.subtract(outDir.scale(.06)), outDir,
-                            .3f + progress * 2.2f, .08f, 36, 155, 232, 255, (int)(190 * timeFade));
+                    // The spill is continuous. Avoid a new shock ring every damage tick.
                 }
                 case "barrier_hit_vollzanbel" -> {
                     // Fuego infernal carmesí desparramándose por los bordes y desviándose

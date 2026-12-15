@@ -67,7 +67,7 @@ public class BarrierLevelRenderer {
             this.pitch = pitch;
             this.rotSpeed = rotSpeed;
             this.age = 0.0f;
-            this.maxAge = 0.95f;
+            this.maxAge = 1.18f;
         }
     }
 
@@ -137,14 +137,18 @@ public class BarrierLevelRenderer {
         float H = (float) (Math.sqrt(3.0) * R);
         for (DetachedHex h : DETACHED_HEXES) {
             float lifeFrac = 1.0f - (h.age / h.maxAge);
-            int alpha = Mth.clamp((int) (195 * lifeFrac), 0, 255);
+            int alpha = Mth.clamp((int) (235 * Math.min(1, lifeFrac * 2.25f)), 0, 255);
             if (alpha <= 4) continue;
             poseStack.pushPose();
             poseStack.translate(h.pos.x - camPos.x, h.pos.y - camPos.y, h.pos.z - camPos.z);
             poseStack.mulPose(Axis.YP.rotationDegrees(h.yaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(h.pitch));
-            drawHexCell(poseStack.last().pose(), consumer, 0f, 0f, 0f, R, H,
-                    175, 250, 255, alpha);
+            // Green identifies each half of a broken facet in barrier.fsh.
+            for (int half : new int[]{-1, 1}) {
+                float split = Math.min(1, h.age * 2);
+                drawHexCell(poseStack.last().pose(), consumer, half * R * split * .55f,
+                        half * H * split * .21f, 0, R, H, 175, half < 0 ? 32 : 96, 255, alpha);
+            }
             poseStack.popPose();
         }
     }
@@ -169,15 +173,24 @@ public class BarrierLevelRenderer {
             if (previous != null && holes != null && (holes & cell.bit()) == 0 && cell.presence(previous) > .35f && presence <= .35f && DETACHED_HEXES.size() < 96) {
                 Vec3 offset = plane.right().scale(cx).add(plane.up().scale(cy));
                 DETACHED_HEXES.add(new DetachedHex(plane.center().add(offset),
-                        plane.normal().add(offset.scale(.7)).add(0, .7, 0), yaw, pitch, cx * 120 + cy * 95));
+                        plane.normal().scale(-1.3).add(offset.scale(1.6)).add(0, 1.6, 0), yaw, pitch, cx * 120 + cy * 95));
             }
             if (presence <= .08f) continue;
             float wave = Math.max(0, 1 - Math.abs(age - (float)Math.hypot(cx, cy) * 1.5f - 1) / 2);
             wave = Math.max(wave, SpellEffectRenderer.barrierPulse(
                     plane.center().add(plane.right().scale(cx)).add(plane.up().scale(cy)), partialTick));
             int alpha = Math.min(255, (int)((223 + 14 * Mth.sin(pulsePhase + cy) + 32 * wave) * presence));
+            boolean cracked = presence < .82f;
+            if (plane.broken() != 0) {
+                for (var other : BarrierPlane.CELLS) {
+                    if ((plane.broken() & other.bit()) != 0 && Math.hypot(cx - other.x(), cy - other.y()) < .57) {
+                        cracked = true;
+                        break;
+                    }
+                }
+            }
             drawHexCell(poseStack.last().pose(), consumer, cx, cy, 0, BarrierPlane.RADIUS, BarrierPlane.HEIGHT,
-                    (int)(147 + wave * 105), 252, 255, alpha);
+                    (int)(147 + wave * 105), cracked ? 164 : 252, 255, alpha);
         }
         poseStack.popPose();
     }

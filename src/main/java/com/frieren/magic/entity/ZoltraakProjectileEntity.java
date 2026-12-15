@@ -82,7 +82,7 @@ public class ZoltraakProjectileEntity extends ThrowableItemProjectile {
         if (isRemoved()) return;
         if (this.level().isClientSide) {
             clientTrail.add(this.position());
-            int maxPts = isRapid() ? 9 : 6;
+            int maxPts = isRapid() ? 12 : 6;
             while (clientTrail.size() > maxPts) {
                 clientTrail.remove(0);
             }

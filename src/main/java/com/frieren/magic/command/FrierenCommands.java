@@ -138,6 +138,7 @@ public class FrierenCommands {
             source.sendFailure(Component.literal("§cVariante inválida. Usa: single, rapid, large o auto"));
             return 0;
         }
+        if ("auto".equals(v)) player.getData(ModAttachments.PROFILE).setSpellVariant("zoltraak", 0);
         com.frieren.magic.spell.ZoltraakSpell.setVariantOverride(player.getUUID(), v);
         com.frieren.magic.network.ModNetworking.syncSustainedCast(player, "zoltraak", false);
         source.sendSuccess(() -> Component.literal("§bVariante de Zoltraak cambiada a: §f" + v.toUpperCase()), false);

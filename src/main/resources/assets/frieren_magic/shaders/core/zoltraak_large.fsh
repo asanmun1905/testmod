@@ -55,8 +55,9 @@ void main() {
     float t = floor(GameTime * 1200.0 * 18.0);
     vec2 uv = vec2(texCoord0.x * 64.0 - t * .38, texCoord0.y * 45.0);
     float dust = hash21(floor(gl_FragCoord.xy) + mod(t, 251.0));
-    float clump = vnoise(uv) - .5;
-    float stipple = (dust - .5) * .115 + clump * .061;
+    float roll = vnoise(uv * vec2(.37,.52)) - .5;
+    float clump = vnoise(uv + vec2(roll * 3.2, roll * 1.4)) - .5;
+    float stipple = (dust - .5) * .115 + clump * .089 + roll * .094;
     float edge = r + stipple * (1.0 - smoothstep(.96,.998,r));
     float fringe = smoothstep(.865, .90, edge);
     float chalk = smoothstep(.929,.946,edge);

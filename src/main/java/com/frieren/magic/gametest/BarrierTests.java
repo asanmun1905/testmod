@@ -15,6 +15,24 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public class BarrierTests {
     @GameTest(template = "archive_test")
+    public static void largeErodesRimBeforeCenter(GameTestHelper h) {
+        var shield = h.spawnWithNoFreeWill(ModEntities.DEFENSIVE_BARRIER_CASTER.get(), 1, 1, 1);
+        shield.setPos(shield.position().add(0, 15, 0));
+        var plane = BarrierPlane.of(shield, 1);
+        var point = plane.center();
+        var center = plane.at(point);
+        var contact = new BarrierPlane.Contact(shield, point, plane.normal(), point, center);
+        for (int i = 0; i < 12; i++)
+            com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_large", 2);
+        h.assertTrue(shield.holes() != 0 && (shield.holes() & center.bit()) == 0, "Rim must give way first");
+        for (int i = 0; i < 22; i++)
+            com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_large", 2);
+        h.assertTrue(BarrierPlane.of(shield, 1).at(point) == null, "Center did not open");
+        h.assertTrue(shield.getBarrierIntegrity() > .97f, "Charged once per cell");
+        h.succeed();
+    }
+
+    @GameTest(template = "archive_test")
     public static void eggFacesPlacerDirection(GameTestHelper h) {
         var player = h.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
         player.setYRot(127f);

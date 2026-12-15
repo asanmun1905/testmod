@@ -233,7 +233,23 @@ public class DefensiveBarrierSpell implements Spell {
     public static void absorb(ServerLevel level, BarrierPlane.Contact hit, String spell, float cost) {
         LivingEntity owner = hit.owner();
         if (!BarrierPlane.active(owner)) return;
-        boolean opened = strain(owner, hit.cell(), cost);
+        boolean opened = false;
+        if ("zoltraak_large".equals(spell)) {
+            // Distribute wear across the footprint, with the rim failing first.
+            // Charge the owner only once, regardless of the number of facets.
+            var plane = BarrierPlane.of(owner, 1);
+            double radius = com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get();
+            for (var cell : BarrierPlane.CELLS) {
+                if (plane.presence(cell) <= .08f) continue;
+                Vec3 offset = plane.right().scale(cell.x()).add(plane.up().scale(cell.y()));
+                if (cell != hit.cell() && plane.center().add(offset).distanceTo(hit.axisPoint())
+                        > radius + BarrierPlane.RADIUS) continue;
+                double rim = Math.min(1, Math.hypot(cell.x() / 2.52, cell.y() / 2.05));
+                opened |= strain(owner, cell, cost * (float)(.28 + .83 * rim * rim + .15 * cell.loss()));
+            }
+        } else {
+            opened = strain(owner, hit.cell(), cost);
+        }
         com.frieren.magic.network.ModNetworking.sendSpellVfx(level, "barrier_hit_" + spell,
                 hit.point(), hit.point().subtract(hit.normal()), integrity(owner), 8);
         if (owner instanceof SpellCasterDummyEntity dummy) {

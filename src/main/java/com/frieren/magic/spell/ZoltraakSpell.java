@@ -36,10 +36,34 @@ public class ZoltraakSpell implements Spell {
         }
     }
 
+    public static void cycleVariant(ServerPlayer player) {
+        int mastery = player.getData(ModAttachments.PROFILE).getSpellMasteryLevel("zoltraak");
+        if (mastery < 2 && !VARIANT_OVERRIDE.containsKey(player.getUUID())) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "§bZoltraak §7· Rapid requiere maestría 2"), true);
+            return;
+        }
+        String next = switch (getActiveVariant(player)) {
+            case "single" -> mastery >= 2 ? "rapid" : "single";
+            case "rapid" -> mastery >= 3 ? "large" : "single";
+            default -> "single";
+        };
+        VARIANT_OVERRIDE.remove(player.getUUID());
+        player.getData(ModAttachments.PROFILE).setSpellVariant("zoltraak", switch (next) {
+            case "large" -> 3;
+            case "rapid" -> 2;
+            default -> 1;
+        });
+        player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                "§bZoltraak §7· §f" + next.toUpperCase(java.util.Locale.ROOT)), true);
+    }
+
     public static String getActiveVariant(ServerPlayer player) {
         String override = VARIANT_OVERRIDE.get(player.getUUID());
         if (override != null) return override;
         int mastery = player.getData(ModAttachments.PROFILE).getSpellMasteryLevel("zoltraak");
+        int selected = player.getData(ModAttachments.PROFILE).getSpellVariant("zoltraak");
+        if (selected > 0) mastery = Math.min(mastery, selected);
         if (mastery >= 3) return "large";
         if (mastery >= 2) return "rapid";
         return "single";
@@ -177,12 +201,9 @@ public class ZoltraakSpell implements Spell {
 
         if (isLarge && path.shield() == null && length >= distance && activeTicks % 4 == 0 && hit.getType() != HitResult.Type.MISS) {
             ModNetworking.sendSpellVfx(serverLevel, "zoltraak_large_sparks", end, end, 1.4f, 8);
-            serverLevel.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                            ParticleTypes.BLOCK, level.getBlockState(hit.getBlockPos())),
-                    end.x, end.y, end.z, 6, 0.5, 0.5, 0.5, 0.15);
         }
-        serverLevel.sendParticles(isLarge ? ParticleTypes.END_ROD : ParticleTypes.ELECTRIC_SPARK,
-                end.x, end.y, end.z, isLarge ? 8 : 4, 0.45, 0.45, 0.45, 0.08);
+        if (!isLarge) serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                end.x, end.y, end.z, 4, 0.45, 0.45, 0.45, 0.08);
     }
 
     /** Alternating lateral seals stay in front even when aiming vertically. */

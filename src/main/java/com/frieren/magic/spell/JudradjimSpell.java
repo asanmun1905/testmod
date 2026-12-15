@@ -83,6 +83,13 @@ public class JudradjimSpell implements Spell {
                 return;
             }
             float radius = 6.5f;
+            int arrival = Math.max(3, (int)Math.ceil(distance / BeamTiming.LIGHTNING / 3) * 3);
+            if ((activeTicks - arrival) % 12 == 0) {
+                com.frieren.magic.network.ModNetworking.sendSpellVfx(serverLevel, "judradjim_impact",
+                        targetPos, targetPos, radius, 11);
+                serverLevel.playSound(null, targetPos.x, targetPos.y, targetPos.z,
+                        net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.2f, 1.4f);
+            }
             AABB impactArea = new AABB(targetPos.x - radius, targetPos.y - radius, targetPos.z - radius,
                     targetPos.x + radius, targetPos.y + radius, targetPos.z + radius);
             for (LivingEntity target : serverLevel.getEntitiesOfClass(LivingEntity.class, impactArea, e -> e != player && e.isAlive())) {

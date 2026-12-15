@@ -152,3 +152,16 @@ assert sum(flash[1::3]) > sum(steady[1::3])
 assert all(flash[i:i+3] == steady[i:i+3] for i in range(0,len(steady),3) if (i//3)%probe.width > probe.width/3)
 assert ctx.error == "GL_NO_ERROR"
 print("Vollzanbel dark pockets, scarlet glow and localized ignition passed")
+
+# The two detached pieces must reconstruct one cell before they drift apart.
+def facet_alpha(green):
+    probe.use()
+    probe.clear()
+    draw(programs["barrier"], [(x,y,0,(x+1)/2,(y+1)/2,.58,green,1,1)
+         for y in (-1,1) for x in (-1,1)], "3f 2f 4f", "Position", "UV0", "Color")
+    return probe.read(components=4)[3::4]
+
+whole, cracked, left, right = map(facet_alpha, (.99,.64,.125,.375))
+assert sum(cracked) > sum(whole) and sum(left) > 0 and sum(right) > 0
+assert all(a + b == c and not (a and b) for a,b,c in zip(left,right,cracked))
+print("Barrier fracture and both detached halves passed")

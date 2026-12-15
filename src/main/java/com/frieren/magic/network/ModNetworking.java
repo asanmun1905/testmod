@@ -234,6 +234,14 @@ public class ModNetworking {
                 (packet, context) -> context.enqueueWork(() ->
                         com.frieren.magic.client.ClientAccess.syncGrimoireStudy(packet.spellId(), packet.percent())));
 
+        registrar.playToServer(CycleZoltraakPacket.TYPE, CycleZoltraakPacket.CODEC,
+                (packet, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player
+                            && "zoltraak".equals(player.getData(ModAttachments.PROFILE).getSelectedSpell())) {
+                        com.frieren.magic.spell.ZoltraakSpell.cycleVariant(player);
+                    }
+                }));
+
         // Paquete de Cliente -> Servidor (Seleccionar Hechizo Activo)
         registrar.playToServer(
                 SelectSpellPacket.TYPE,

@@ -115,6 +115,10 @@ public class ModKeyBindings {
             if (spells.isEmpty()) return;
 
             String current = ClientWizardData.getSelectedSpell();
+            if ("zoltraak".equals(current) && net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+                PacketDistributor.sendToServer(new com.frieren.magic.network.CycleZoltraakPacket());
+                continue;
+            }
             int idx = spells.indexOf(current);
             int nextIdx = (idx + 1) % spells.size();
             String nextSpell = spells.get(nextIdx);

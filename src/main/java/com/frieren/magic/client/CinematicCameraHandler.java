@@ -76,7 +76,7 @@ public class CinematicCameraHandler {
 
         float partialTick = (float) event.getPartialTick();
         Vec3 eyePos = entity.getEyePosition(partialTick);
-        float playerYaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
+        float playerYaw = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
         float playerPitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
 
         // Vector hacia delante horizontal + vectores lateral y vertical para encuadrar el hechizo desde un lado
@@ -84,11 +84,11 @@ public class CinematicCameraHandler {
         Vec3 forwardFlat = new Vec3(-Math.sin(yawRad), 0.0, Math.cos(yawRad)).normalize();
         Vec3 rightFlat = new Vec3(-forwardFlat.z, 0.0, forwardFlat.x).normalize();
 
-        // Posición lejana en diagonal: 14.0 atrás, 34.0 a la derecha, 4.5 arriba
+        // Posición lejana en diagonal: 8 atrás, 44 de lado, 6 arriba
         Vec3 desiredPos = eyePos
-                .subtract(forwardFlat.scale(14.0))
-                .add(rightFlat.scale(34.0))
-                .add(0.0, 4.5, 0.0);
+                .subtract(forwardFlat.scale(8.0))
+                .add(rightFlat.scale(44.0))
+                .add(0.0, 6.0, 0.0);
 
         // Evitar atravesar bloques sólidos
         BlockHitResult hit = mc.level.clip(new ClipContext(
@@ -99,8 +99,8 @@ public class CinematicCameraHandler {
 
         if (setCameraPosition(camera, finalPos)) {
             // Apuntar hacia un punto delante del jugador para ver al lanzador y el hechizo completo en diagonal
-            Vec3 lookDir = Vec3.directionFromRotation(playerPitch * 0.45f, playerYaw);
-            Vec3 focusPoint = eyePos.add(lookDir.scale(12.0));
+            Vec3 lookDir = Vec3.directionFromRotation(playerPitch, playerYaw);
+            Vec3 focusPoint = eyePos.add(lookDir.scale(22.0));
             Vec3 toFocus = focusPoint.subtract(finalPos);
             double horiz = Math.sqrt(toFocus.x * toFocus.x + toFocus.z * toFocus.z);
             float camYaw = (float) (Mth.atan2(-toFocus.x, toFocus.z) * Mth.RAD_TO_DEG);
