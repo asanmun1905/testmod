@@ -235,20 +235,13 @@ public class CatastraviaManager {
             }
 
             // Guiado suave del punto final hacia el objetivo
-            LivingEntity homingTarget = findHomingTarget(inst.level, n.pos, n.aimEnd.subtract(n.pos), n.targetEntityId, caster);
-            if (homingTarget != null) {
-                n.aimEnd = n.aimEnd.lerp(homingTarget.getBoundingBox().getCenter(), 0.35);
+            Entity homingTarget = n.targetEntityId < 0 ? null : inst.level.getEntity(n.targetEntityId);
+            if (homingTarget instanceof LivingEntity && homingTarget.isAlive() && !homingTarget.isSpectator()) {
+                n.aimEnd = n.aimEnd.lerp(homingTarget.getBoundingBox().getCenter(), trackingWeight(dt));
             }
 
-            double nextT = Math.min(1.15, n.curveT + (n.speed * dt) / n.arcLen);
+            double nextT = Math.min(1.0, n.curveT + (n.speed * dt) / n.arcLen);
             Vec3 nextPos = evalQuadBezier(n.origin, n.midCtrl, n.aimEnd, (float) Math.min(1.0, nextT));
-            if (nextT > 1.0) {
-                Vec3 endTan = n.aimEnd.subtract(n.midCtrl);
-                if (endTan.lengthSqr() > 1e-4) {
-                    nextPos = n.aimEnd.add(endTan.normalize().scale((nextT - 1.0) * n.arcLen));
-                }
-            }
-
             // Raycast de bloques
             BlockHitResult blockHit = inst.level.clip(new ClipContext(n.pos, nextPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
             Vec3 segEnd = (blockHit.getType() != HitResult.Type.MISS) ? blockHit.getLocation() : nextPos;
@@ -285,7 +278,7 @@ public class CatastraviaManager {
                 }
 
                 it.remove();
-            } else if (blockHit.getType() != HitResult.Type.MISS) {
+            } else if (nextT >= 1 || blockHit.getType() != HitResult.Type.MISS) {
                 it.remove();
             } else {
                 n.pos = nextPos;
@@ -311,30 +304,6 @@ public class CatastraviaManager {
         }
     }
 
-    private static LivingEntity findHomingTarget(ServerLevel level, Vec3 pos, Vec3 vel, int preferredId, ServerPlayer caster) {
-        if (preferredId >= 0) {
-            Entity e = level.getEntity(preferredId);
-            if (e instanceof LivingEntity le && le.isAlive() && e != caster) {
-                return le;
-            }
-        }
-        Vec3 fwd = vel.lengthSqr() > 1e-4 ? vel.normalize() : new Vec3(0, 0, 1);
-        AABB search = AABB.ofSize(pos.add(fwd.scale(10.0)), 14.0, 14.0, 14.0);
-        LivingEntity best = null;
-        double bestScore = Double.MAX_VALUE;
-        for (LivingEntity cand : level.getEntitiesOfClass(LivingEntity.class, search,
-                e -> e != caster && e.isAlive() && !e.isSpectator())) {
-            Vec3 to = cand.getBoundingBox().getCenter().subtract(pos);
-            double d = to.length();
-            if (d < 0.2 || fwd.dot(to.normalize()) < 0.72) continue;
-            if (d < bestScore) {
-                bestScore = d;
-                best = cand;
-            }
-        }
-        return best;
-    }
-
     private static TargetResult findTarget(ServerLevel level, ServerPlayer caster) {
         Vec3 eye = caster.getEyePosition();
         Vec3 look = caster.getLookAngle().normalize();
@@ -346,12 +315,13 @@ public class CatastraviaManager {
         double bestDist = eye.distanceTo(end);
         int bestEntityId = -1;
 
-        AABB box = new AABB(eye, end).inflate(2.0);
-        for (LivingEntity cand : level.getEntitiesOfClass(LivingEntity.class, box, e -> e != caster && e.isAlive())) {
-            var hit = cand.getBoundingBox().inflate(0.8).clip(eye, end);
+        Vec3 limit = end;
+        AABB box = new AABB(eye, limit).inflate(0.25);
+        for (LivingEntity cand : level.getEntitiesOfClass(LivingEntity.class, box, e -> e != caster && e.isAlive() && !e.isSpectator())) {
+            var hit = cand.getBoundingBox().inflate(0.18).clip(eye, limit);
             if (hit.isPresent()) {
                 double d = eye.distanceTo(hit.get());
-                if (d < bestDist) {
+                if (d < bestDist && caster.hasLineOfSight(cand)) {
                     bestDist = d;
                     end = cand.getBoundingBox().getCenter();
                     bestEntityId = cand.getId();
@@ -387,7 +357,7 @@ public class CatastraviaManager {
 
     public static Vec3 computeNeedleMidCtrl(Vec3 origin, Vec3 aimEnd, Vec3 shotDir, int seed) {
         Vec3 toEnd = aimEnd.subtract(origin);
-        double dist = Math.max(4.0, toEnd.length());
+        double dist = toEnd.length();
         Vec3 fwd = toEnd.lengthSqr() > 1e-4 ? toEnd.normalize() : shotDir;
         Vec3 worldUp = Math.abs(fwd.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
         Vec3 right = fwd.cross(worldUp).normalize();
@@ -395,11 +365,20 @@ public class CatastraviaManager {
 
         Random r = new Random(seed * 7919L + 131L);
         double ang = r.nextDouble() * Math.PI * 2.0;
-        double arcMag = 3.2 + r.nextDouble() * 3.6;
+        double arcMag = Math.min(0.95, dist * 0.08) * (0.55 + r.nextDouble() * 0.45);
         Vec3 radial = right.scale(Math.cos(ang)).add(up.scale(Math.sin(ang))).normalize();
-        return origin.lerp(aimEnd, 0.36)
-                .add(shotDir.scale(dist * 0.24))
+        return origin.lerp(aimEnd, 0.5)
+                .add(shotDir.subtract(fwd).scale(Math.min(3.0, dist * 0.12)))
                 .add(radial.scale(arcMag));
+    }
+
+    public static double trackingWeight(double dt) {
+        return 1.0 - Math.pow(0.65, 20.0 * dt);
+    }
+
+    // Leave one server tick for the final collision check even at maximum range.
+    public static float flightLife(float configured, double length, float speed) {
+        return Math.max(configured, (float) (length / speed + 0.05));
     }
 
     public static Vec3 evalQuadBezier(Vec3 p0, Vec3 p1, Vec3 p2, float t) {
@@ -426,10 +405,10 @@ public class CatastraviaManager {
             this.aimEnd = aimEnd;
             this.pos = origin;
             this.speed = speed;
-            this.maxAge = maxAge;
             this.targetEntityId = targetEntityId;
             this.midCtrl = computeNeedleMidCtrl(origin, aimEnd, shotDir, seed);
             this.arcLen = Math.max(4.0, origin.distanceTo(this.midCtrl) + this.midCtrl.distanceTo(aimEnd));
+            this.maxAge = flightLife(maxAge, arcLen, speed);
         }
     }
 

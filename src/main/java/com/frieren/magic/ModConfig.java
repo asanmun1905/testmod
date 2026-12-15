@@ -380,7 +380,7 @@ public class ModConfig {
                 .defineInRange("spreadDeg", 6.5, 0.0, 25.0);
         CATASTRAVIA_NEEDLE_SPEED = b.comment("Velocidad de cada aguja en bloques/s (60-80 recomendado).")
                 .defineInRange("needleSpeed", 70.0, 20.0, 140.0);
-        CATASTRAVIA_NEEDLE_LIFE_SEC = b.comment("Vida máxima de cada aguja en segundos (0.25-0.4s recomendado).")
+        CATASTRAVIA_NEEDLE_LIFE_SEC = b.comment("Tiempo de vida mínimo en segundos. Se amplía para alcanzar el punto seleccionado.")
                 .defineInRange("needleLifeSec", 0.32, 0.10, 1.0);
         CATASTRAVIA_NEEDLE_LENGTH = b.comment("Longitud visual de cada aguja en bloques (6-10 recomendado).")
                 .defineInRange("needleLength", 8.0, 2.0, 16.0);

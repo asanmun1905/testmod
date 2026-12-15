@@ -110,6 +110,7 @@ public class VollzanbelFireParticles {
         double halfAngleRad = Math.toRadians(ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get());
         double tanHalf = Math.tan(halfAngleRad);
         double coneLen = start.distanceTo(end);
+        if (coneLen < 0.65) return;
 
         int spawned = 0;
         int targetCount = Math.min(maxPerTick, maxPerPlayer - list.size());
@@ -117,7 +118,7 @@ public class VollzanbelFireParticles {
         // 1. Lenguas cel que se desprenden de la superficie del cono
         int tongueBudget = Math.max(1, (int) (targetCount * 0.55f));
         for (int i = 0; i < tongueBudget && spawned < targetCount; i++) {
-            double along = RNG.nextDouble() * Math.max(0.5, coneLen * 0.85);
+            double along = coneLen * (0.25 + RNG.nextDouble() * 0.60);
             double coneR = focusRadius + along * tanHalf;
             double ang = RNG.nextDouble() * Math.PI * 2.0;
             Vec3 radial = right.scale(Math.cos(ang)).add(up.scale(Math.sin(ang)));
@@ -127,8 +128,8 @@ public class VollzanbelFireParticles {
             Vec3 pVel = look.scale(speed).add(radial.scale(0.06 + RNG.nextDouble() * 0.11));
 
             Kind kind = (RNG.nextFloat() < 0.32f) ? Kind.FLAME_DARK : Kind.FLAME_BRIGHT;
-            float size = (0.38f + RNG.nextFloat() * 0.48f) * (0.85f + 0.35f * pulseWave);
-            float maxLife = 8.0f + RNG.nextFloat() * 10.0f;
+            float size = (0.16f + RNG.nextFloat() * 0.24f) * (0.85f + 0.35f * pulseWave);
+            float maxLife = 5.0f + RNG.nextFloat() * 5.0f;
             list.add(new FireParticle(kind, pPos, pVel, size, maxLife, RNG.nextFloat() * 100.0f, RNG.nextInt(16)));
             spawned++;
         }
@@ -136,7 +137,7 @@ public class VollzanbelFireParticles {
         // 2. Líneas de velocidad blancas en la dirección del avance
         int streakBudget = Math.max(1, (int) (targetCount * 0.20f));
         for (int i = 0; i < streakBudget && spawned < targetCount; i++) {
-            double along = RNG.nextDouble() * Math.max(0.4, coneLen * 0.75);
+            double along = coneLen * (0.20 + RNG.nextDouble() * 0.55);
             double coneR = focusRadius + along * tanHalf;
             double ang = RNG.nextDouble() * Math.PI * 2.0;
             Vec3 radial = right.scale(Math.cos(ang)).add(up.scale(Math.sin(ang)));
@@ -169,8 +170,8 @@ public class VollzanbelFireParticles {
                 Vec3 splashDir = tang1.scale(Math.cos(ang)).add(tang2.scale(Math.sin(ang)));
                 Vec3 pPos = end.add(n.scale(0.08));
                 Vec3 pVel = splashDir.scale(0.22 + RNG.nextDouble() * 0.28).add(n.scale(0.06 + RNG.nextDouble() * 0.08));
-                list.add(new FireParticle(Kind.SPLASH_FLAME, pPos, pVel, 0.45f + RNG.nextFloat() * 0.45f,
-                        9.0f + RNG.nextFloat() * 8.0f, RNG.nextFloat() * 80f, RNG.nextInt(16)));
+                list.add(new FireParticle(Kind.SPLASH_FLAME, pPos, pVel, 0.18f + RNG.nextFloat() * 0.24f,
+                        5.0f + RNG.nextFloat() * 6.0f, RNG.nextFloat() * 80f, RNG.nextInt(16)));
                 spawned++;
             }
         }
@@ -278,7 +279,7 @@ public class VollzanbelFireParticles {
 
                 int frame = (p.frameOffset + (int) ((p.life + partialTick) * (fps / 20.0f))) % 16;
                 float sz = p.size * (0.75f + 0.55f * ageFrac);
-                drawSpriteBillboard(normalConsumer, mat, pos, p.vel, camPos, sz, frame, 42, 22, 95, alpha, true);
+                drawSpriteBillboard(normalConsumer, mat, pos, p.vel, camPos, sz, frame, 28, 4, 6, alpha, true);
             }
         }
         poseStack.popPose();
@@ -302,7 +303,7 @@ public class VollzanbelFireParticles {
                 if (p.kind == Kind.VELOCITY_STREAK) {
                     // Usar el spritesheet de llama estirado en dirección del avance (evita cuadrados opacos)
                     int frame = (p.frameOffset + (int) ((p.life + partialTick) * (fps / 20.0f))) % 16;
-                    drawSpriteBillboard(addConsumer, addMat, pos, p.vel, camPos, p.size * 3.0f, frame, 255, 160, 175, alpha, false);
+                    drawSpriteBillboard(addConsumer, addMat, pos, p.vel, camPos, p.size * 3.0f, frame, 255, 94, 20, alpha, false);
                 } else if (p.kind == Kind.HEAVY_EMBER) {
                     // Usar frame de brasa/llama pequeña del spritesheet RGBA con alfa real (carmesí puro, sin naranja)
                     float sz = p.size * 1.6f * (1.0f - ageFrac * 0.45f);
@@ -310,10 +311,10 @@ public class VollzanbelFireParticles {
                     drawSpriteBillboard(addConsumer, addMat, pos, p.vel, camPos, sz, frame, 220, 0, 22, alpha, false);
                 } else {
                     int frame = (p.frameOffset + (int) ((p.life + partialTick) * (fps / 20.0f))) % 16;
-                    float sz = p.size * (0.80f + 0.50f * ageFrac);
+                    float sz = p.size * (1.0f - 0.65f * ageFrac);
                     int r = (p.kind == Kind.SPLASH_FLAME) ? 255 : 230;
-                    int g = 0;
-                    int b = (p.kind == Kind.SPLASH_FLAME) ? 35 : 22;
+                    int g = 32;
+                    int b = 5;
                     drawSpriteBillboard(addConsumer, addMat, pos, p.vel, camPos, sz, frame, r, g, b, alpha, false);
                 }
             }

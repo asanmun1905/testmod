@@ -1353,16 +1353,11 @@ public class SpellEffectRenderer {
                         focusRadius, (float) tanHalfAngle,
                         steppedSec, pulseFreq, pulseScale, 20, 110, 205, 225);
             } else {
-                // Pasada B: 3 conos concéntricos de fuego carmesí + filos claros (aditivo con glow)
-                drawVollzanbelConeMesh(consumer, mat, start, look, right, up, actualLen,
-                        focusRadius * 0.58f, (float) tanHalfAngle * 0.60f,
-                        steppedSec + 0.14f, pulseFreq * 1.12f, pulseScale, 225, 115, 40, 225);
-                drawVollzanbelConeMesh(consumer, mat, start, look, right, up, actualLen,
-                        focusRadius * 0.82f, (float) tanHalfAngle * 0.84f,
-                        steppedSec + 0.07f, pulseFreq * 0.94f, pulseScale, 225, 115, 120, 235);
+                // Una envolvente de brasas. R codifica el encendido local del foco.
+                int ignition = (int)(225 * Mth.clamp(1.0 - ageTicks(caster, partialTick) / 5.0, 0.0, 1.0));
                 drawVollzanbelConeMesh(consumer, mat, start, look, right, up, actualLen,
                         focusRadius * 1.05f, (float) tanHalfAngle * 1.04f,
-                        steppedSec, pulseFreq, pulseScale, 225, 115, 210, 240);
+                        steppedSec, pulseFreq, pulseScale, ignition, 115, 210, 240);
             }
 
             poseStack.popPose();
@@ -1378,7 +1373,7 @@ public class SpellEffectRenderer {
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             drawVollzanbelConeMesh(consumer, poseStack.last().pose(), fx.start, look, right, right.cross(look),
                     axis.length() * Math.min(1, t / BeamTiming.BURST_TICKS), focusRadius, (float)tanHalfAngle,
-                    t / 20, pulseFreq, pulseScale, glowPass ? 225 : 20, 110, glowPass ? 210 : 145,
+                    t / 20, pulseFreq, pulseScale, glowPass ? (int)(225 * Math.max(0, 1 - t / 5)) : 20, 110, glowPass ? 210 : 145,
                     (int)(235 * Mth.clamp((fx.durationTicks - t) / 4, 0, 1)));
             poseStack.popPose();
         }
@@ -2021,7 +2016,7 @@ public class SpellEffectRenderer {
                 }
                 case "zoltraak_single_impact", "zoltraak_rapid_impact" -> renderZoltraakImpact(consumer, mat, vfx, progress, fade, additive);
                 case "vollzanbel_impact" -> renderVollzanbelImpact(consumer, mat, vfx, progress, fade, additive);
-                case "reelseiden", "waldgose", "sorganeil", "black_hole",
+                case "vollzanbel", "reelseiden", "waldgose", "sorganeil", "black_hole",
                         "daosdorg", "medrozobalt", "nephtear_spear" -> { /* Rendered cleanly via custom GLSL / dedicated cel passes */ }
                 case "nephtear_impact" -> renderNephtearImpact(consumer, mat, vfx, progress, fade, additive);
                 case "bargland" -> renderBargland(consumer, mat, vfx, progress, fade, additive);
@@ -2098,7 +2093,7 @@ public class SpellEffectRenderer {
             }
         }
 
-        // Brasas blancas/rosadas ascendentes
+        // Brasas escarlata ascendentes
         if (additive) {
             int emberCount = 14;
             for (int i = 0; i < emberCount; i++) {
@@ -2106,7 +2101,7 @@ public class SpellEffectRenderer {
                 double offZ = (rand.nextDouble() - 0.5) * vfx.radius * 1.4;
                 double rise = progress * (3.0 + rand.nextDouble() * 4.5);
                 Vec3 pos = vfx.end.add(offX, rise, offZ);
-                drawSmallCube3D(consumer, mat, pos, 0.08f, 255, 190, 200, alpha);
+                drawSmallCube3D(consumer, mat, pos, 0.055f, 255, 69, 12, alpha);
             }
         }
     }
@@ -3273,6 +3268,24 @@ public class SpellEffectRenderer {
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
 
+            // Marca el punto de convergencia antes de la primera descarga.
+            var shield = com.frieren.magic.spell.BarrierPlane.first(mc.level, casterEntity, origin, target, 1);
+            Vec3 mark = shield == null ? target : shield.point();
+            double distance = mark.distanceTo(camPos);
+            if (distance > 0.8) {
+                double offset = shield == null && pkt.targetEntityId() >= 0 ? 0.45 : 0.055;
+                Vec3 surface = mark.lerp(camPos, offset / distance);
+                float size = (float)Mth.clamp(distance * 0.024, 0.14, 0.88);
+                drawProceduralStarQuad(consumer, mat, surface, camPos, size, 255, 194, 56, 235);
+                double gap = size * (1.3 - chargeFrac * 0.55);
+                for (Vec3 axis : new Vec3[]{right, up}) {
+                    for (int sign : new int[]{-1, 1}) {
+                        drawProceduralStarQuad(consumer, mat, surface.add(axis.scale(sign * gap)),
+                                camPos, size * 0.28f, 255, 218, 112, 205);
+                    }
+                }
+            }
+
             for (int i = 0; i < starCount; i++) {
                 Vec3 pos = starPositions[i];
                 float camFade = computeNearCameraFade(pos, camPos, 0.70f, 0.85f);
@@ -3403,7 +3416,7 @@ public class SpellEffectRenderer {
                     float bodyProfile = (u < 0.78f)
                             ? (0.12f + 0.88f * (u / 0.78f))
                             : (1.0f - (u - 0.78f) / 0.22f);
-                    float baseW = 0.15f * Math.max(0.05f, bodyProfile);
+                    float baseW = 0.085f * Math.max(0.05f, bodyProfile);
                     wGold[s] = baseW;
                     wCore[s] = baseW * 0.44f;
 
@@ -3440,13 +3453,13 @@ public class SpellEffectRenderer {
                     if (crossAxis.lengthSqr() < 1e-6) crossAxis = new Vec3(1, 0, 0);
                     crossAxis = crossAxis.normalize();
 
-                    float crossHalfLen = 0.62f;
+                    float crossHalfLen = 0.30f;
                     int crossAlpha = Mth.clamp((int) (235 * Math.min(1.0f, lifeFrac * 2.2f)), 0, 240);
                     for (int k = 0; k < 5; k++) {
                         float t = (k / 4.0f) * 2.0f - 1.0f; // -1 .. +1
                         float env = 1.0f - Math.abs(t);
                         crossPts[k] = tipCenter.add(crossAxis.scale(t * crossHalfLen));
-                        float cw = 0.11f * (0.12f + 0.88f * env);
+                        float cw = 0.056f * (0.12f + 0.88f * env);
                         crossWGold[k] = cw;
                         crossWCore[k] = cw * 0.46f;
                         crg[k] = flatDebug ? 255 : (cyanAccent ? 143 : 255);
@@ -3505,7 +3518,7 @@ public class SpellEffectRenderer {
 
         double maxDistSq = Math.pow(com.frieren.magic.ModConfig.CATASTRAVIA_RENDER_DISTANCE.get(), 2.0);
         String quality = com.frieren.magic.ModConfig.CATASTRAVIA_QUALITY.get();
-        int crescentCount = "LOW".equalsIgnoreCase(quality) ? 10 : ("MEDIUM".equalsIgnoreCase(quality) ? 16 : 24);
+        int crescentCount = "LOW".equalsIgnoreCase(quality) ? 2 : ("MEDIUM".equalsIgnoreCase(quality) ? 4 : 6);
 
         for (var pkt : com.frieren.magic.client.ClientAccess.getActiveCatastravia()) {
             if (pkt.phase() < 1) continue;
@@ -3536,16 +3549,16 @@ public class SpellEffectRenderer {
                 float cAng = (float) (cRand.nextDouble() * Math.PI * 2.0);
                 // Posición continua suave con smoothSec
                 float cPhase = ((smoothSec * 1.65f) + (c % 4) * 0.02f + cRand.nextFloat() * 0.5f) % 1.0f;
-                double rad = 1.2 + cPhase * 4.8;
-                Vec3 cPos = haloCenter.add(fwd.scale(0.8 + cPhase * 6.5))
+                double rad = 1.45 * (1 - cPhase);
+                Vec3 cPos = haloCenter.lerp(target, cPhase * 0.6)
                         .add(right.scale(Math.cos(cAng) * rad))
                         .add(up.scale(Math.sin(cAng) * rad));
 
                 float camFade = computeNearCameraFade(cPos, camPos, 0.75f, 0.90f);
                 if (camFade <= 0.01f) continue;
 
-                float cSize = (0.24f + cRand.nextFloat() * 0.18f) * (1.0f - cPhase * 0.35f);
-                int cAlpha = Mth.clamp((int) (235 * (1.0f - cPhase) * camFade), 0, 255);
+                float cSize = (0.13f + cRand.nextFloat() * 0.09f) * (1.0f - cPhase * 0.35f);
+                int cAlpha = Mth.clamp((int) (125 * (1.0f - cPhase) * camFade), 0, 255);
                 float rot = cAng + steppedSec * 2.6f;
 
                 if (c % 5 == 0) {

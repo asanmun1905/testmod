@@ -64,7 +64,7 @@ void main() {
         float along = texCoord0.x;
         float across = abs(texCoord0.y - 0.5) * 2.0;
         float taper = sin(along * 3.14159265);
-        float sharpLine = smoothstep(taper, taper * 0.42, across);
+        float sharpLine = 1.0 - smoothstep(taper * 0.42, max(taper, 0.0001), across);
         if (sharpLine < 0.15) discard;
         vec3 sparkCol = mix(RimColorA, RimColorB, smoothstep(0.35, 0.85, sharpLine)) * GlowIntensity * 1.4;
         fragColor = vec4(sparkCol, sharpLine * vertexColor.a) * ColorModulator;
@@ -75,7 +75,7 @@ void main() {
     float ang = texCoord0.y * 6.2831853;
     // Coordenadas sin costura alrededor del cono 3D
     vec2 ringCoord = vec2(cos(ang), sin(ang));
-    vec2 baseUv = vec2(along * 4.4 - steppedTime * 4.6, ringCoord.x * 1.9 + ringCoord.y * 1.9 + vertexColor.b * 4.0);
+    vec2 baseUv = vec2(along * 4.4 - steppedTime * 4.6 + ringCoord.y * 0.8, ringCoord.x * 2.3 + ringCoord.y * 1.7 + vertexColor.b * 4.0);
 
     vec2 q = vec2(
         fbm(baseUv + vec2(0.0, steppedTime * 0.45)),
@@ -96,48 +96,26 @@ void main() {
         discard;
     }
 
-    // Capa interior (vertexColor.g > 0.85) = núcleo casi negro; capa exterior = huecos violeta + cuerpo rojo
-    bool isInnerCore = (vertexColor.g > 0.85);
-    float layerBias = isInnerCore ? -0.22 : 0.16;
-    float heat = clamp(warp * 0.78 + along * 0.14 + pulseWave * 0.18 + layerBias, 0.0, 1.25);
-
-    // Cuantización en 4 bandas cel con smoothstep estrecho
-    float bShadow = smoothstep(0.30, 0.33, heat);
-    float bBody   = smoothstep(0.45, 0.48, heat);
-    float bRim    = smoothstep(0.965, 0.985, heat);
-
+    // La sombra se mantiene entre las lenguas. El brillo sólo aparece
+    // en las crestas y en pequeñas brasas que viajan con el flujo.
+    float heat = warp * 0.68 + tongueNoise * 0.32 + pulseWave * 0.085;
+    float edge = smoothstep(0.52, 0.59, heat);
+    float strand = smoothstep(0.58, 0.61, heat);
+    float fade = smoothstep(0.08, 0.27, erosionField) * vertexColor.a;
     if (PassMode < 0.5) {
-        // ─── PASADA A: Núcleo casi negro (#0a0005) + huecos violeta (#2a1f8f -> #5a2d9c), sin glow ───
-        if (!isInnerCore && bBody > 0.75) {
-            discard;
-        }
-        if (isInnerCore) {
-            // El núcleo interior es casi negro para que al sumar el rojo encima NO se vuelva rosa/magenta
-            float coreRim = smoothstep(0.42, 0.48, heat);
-            vec3 col = mix(CoreColor, ShadowColorA * 0.55, coreRim * 0.35);
-            fragColor = vec4(col, vertexColor.a) * ColorModulator;
-        } else {
-            float shadowShade = smoothstep(0.32, 0.45, heat);
-            vec3 shadowCol = mix(ShadowColorA, ShadowColorB, shadowShade);
-            vec3 col = mix(CoreColor, shadowCol, bShadow);
-            fragColor = vec4(col, vertexColor.a) * ColorModulator;
-        }
+        bool inner = vertexColor.g > 0.85;
+        vec3 smoke = mix(ShadowColorA, ShadowColorB, edge) * vec3(0.38, 0.08, 0.045);
+        vec3 base = mix(CoreColor, smoke, inner ? 0.08 : 0.64);
+        vec3 red = mix(BodyColorA, BodyColorB, strand) * vec3(0.78, 0.54, 0.18);
+        fragColor = vec4(mix(base, red, inner ? 0.0 : edge), fade) * ColorModulator;
     } else {
-        // ─── PASADA B: Cuerpo rojo carmesí (#d4001a -> #ff2a3a) + filo fino (#ff9aa8 -> #fff), aditivo ───
-        if (isInnerCore || bBody < 0.08) {
-            discard;
-        }
-        float bodyShade = smoothstep(0.46, 0.82, heat);
-        vec3 bodyCol = mix(BodyColorA, BodyColorB, bodyShade) * (0.48 + 0.68 * pulseWave);
-        // Evitar componente azul excesiva para mantener carmesí puro (345°-5°) sin virar a magenta ni naranja
-        bodyCol.b *= 0.40;
-
-        float rimShade = smoothstep(0.965, 1.0, heat);
-        vec3 rimCol = mix(RimColorA, RimColorB, rimShade);
-
-        vec3 col = mix(bodyCol, rimCol * 1.05, bRim);
-        col *= clamp(GlowIntensity, 0.6, 1.45) * (0.55 + 0.65 * pulseWave);
-        float tipAlpha = smoothstep(0.08, 0.34, erosionField);
-        fragColor = vec4(col * tipAlpha, vertexColor.a * tipAlpha) * ColorModulator;
+        float grain = hash21(floor(baseUv * vec2(37.0, 29.0)));
+        float ember = smoothstep(0.94, 0.995, grain) * smoothstep(0.30, 0.49, heat);
+        float ignition = vertexColor.r * (1.0 - smoothstep(0.015, 0.32, along));
+        vec3 scarlet = mix(BodyColorA, BodyColorB, strand) * vec3(0.55, 0.32, 0.08);
+        vec3 hot = mix(RimColorA, RimColorB, ignition) * vec3(1.0, 0.78, 0.32);
+        vec3 light = scarlet * (strand + 0.17 * edge) + hot * (0.72 * ember + ignition);
+        if (light.r < 0.01) discard;
+        fragColor = vec4(light * fade * clamp(GlowIntensity, 0.0, 1.45), fade) * ColorModulator;
     }
 }

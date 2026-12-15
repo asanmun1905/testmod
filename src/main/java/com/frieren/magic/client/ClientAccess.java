@@ -139,7 +139,7 @@ public class ClientAccess {
             this.arcLen = Math.max(4.0, origin.distanceTo(this.midCtrl) + this.midCtrl.distanceTo(aimEnd));
             this.speed = speed;
             this.pos = origin;
-            this.maxAge = maxAge;
+            this.maxAge = com.frieren.magic.spell.CatastraviaManager.flightLife(maxAge, arcLen, speed);
             this.seed = seed;
         }
     }
@@ -225,20 +225,13 @@ public class ClientAccess {
 
             // Guiado suave del punto final hacia el enemigo objetivo
             net.minecraft.world.entity.Entity targetEnt = n.targetEntityId >= 0 ? level.getEntity(n.targetEntityId) : null;
-            if (targetEnt instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive()) {
-                n.aimEnd = n.aimEnd.lerp(le.getBoundingBox().getCenter(), Math.min(0.5f, dt * 8.0f));
+            if (targetEnt instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive() && !le.isSpectator()) {
+                n.aimEnd = n.aimEnd.lerp(le.getBoundingBox().getCenter(), com.frieren.magic.spell.CatastraviaManager.trackingWeight(dt));
             }
 
-            double nextT = Math.min(1.15, n.curveT + (n.speed * dt) / n.arcLen);
+            double nextT = Math.min(1.0, n.curveT + (n.speed * dt) / n.arcLen);
             net.minecraft.world.phys.Vec3 nextPos = com.frieren.magic.spell.CatastraviaManager.evalQuadBezier(
                     n.origin, n.midCtrl, n.aimEnd, (float) Math.min(1.0, nextT));
-            if (nextT > 1.0) {
-                net.minecraft.world.phys.Vec3 endTan = n.aimEnd.subtract(n.midCtrl);
-                if (endTan.lengthSqr() > 1e-4) {
-                    nextPos = n.aimEnd.add(endTan.normalize().scale((nextT - 1.0) * n.arcLen));
-                }
-            }
-
             // Raycast local para chispas/destello de impacto exacto
             var blockHit = level.clip(new net.minecraft.world.level.ClipContext(
                     n.pos, nextPos,
@@ -248,21 +241,17 @@ public class ClientAccess {
             boolean hit = blockHit.getType() != net.minecraft.world.phys.HitResult.Type.MISS;
             net.minecraft.world.phys.Vec3 hitPos = hit ? blockHit.getLocation() : nextPos;
 
-            if (!hit) {
-                var box = new net.minecraft.world.phys.AABB(n.pos, nextPos).inflate(0.55);
-                for (var cand : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box)) {
-                    var pkt = CLIENT_CATASTRAVIA.get(n.castId);
-                    if (pkt != null && cand.getId() == pkt.casterId()) continue;
-                    var opt = cand.getBoundingBox().inflate(0.45).clip(n.pos, nextPos);
-                    if (opt.isPresent()) {
-                        hit = true;
-                        hitPos = opt.get();
-                        break;
-                    }
+            var cast = CLIENT_CATASTRAVIA.get(n.castId);
+            var box = new net.minecraft.world.phys.AABB(n.pos, hitPos).inflate(0.65);
+            for (var cand : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box)) {
+                if (!cand.isAlive() || cand.isSpectator() || (cast != null && cand.getId() == cast.casterId())) continue;
+                var opt = cand.getBoundingBox().inflate(0.55).clip(n.pos, hitPos);
+                if (opt.isPresent()) {
+                    hit = true;
+                    hitPos = opt.get();
                 }
             }
 
-            var cast = CLIENT_CATASTRAVIA.get(n.castId);
             var barrier = com.frieren.magic.spell.BarrierPlane.first(level,
                     cast == null ? null : level.getEntity(cast.casterId()), n.pos, hitPos, 1);
             if (barrier != null) {
@@ -276,6 +265,8 @@ public class ClientAccess {
                 if (NEEDLE_IMPACTS.size() < 96) {
                     NEEDLE_IMPACTS.add(new NeedleImpact(hitPos, n.seed));
                 }
+                CLIENT_NEEDLES.remove(n);
+            } else if (nextT >= 1) {
                 CLIENT_NEEDLES.remove(n);
             }
         }

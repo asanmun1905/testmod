@@ -129,3 +129,26 @@ draw(large, [(x,y,-.8,0,0,.5,.5,1,1) for y in (-1,1) for x in (-1,1)],
 assert probe.read(viewport=(48,48,1,1),components=4)[3] == 0
 assert probe.read(viewport=(16,16,1,1),components=4)[3] == 255
 print("Barrier film, seam, Single/Rapid core and oblique Large clipping passed")
+
+# Compare the same cone surface during ignition and sustained casting.
+fire = programs["vollzanbel_hellfire"]
+ctx.disable(gl.BLEND)
+def fire_pass(mode, ignition):
+    fire["PassMode"].value = mode
+    probe.use()
+    probe.clear()
+    draw(fire, [(x,y,0,(x+1)/2,(y+1)/2,ignition,.45,.82,.94)
+                for y in (-1,1) for x in (-1,1)],
+         "3f 2f 4f", "Position", "UV0", "Color")
+    return probe.read(components=3)
+
+base = fire_pass(0, 0)
+steady = fire_pass(1, 0)
+flash = fire_pass(1, .88)
+assert sum(0 < r < 50 for r in base[::3]) > 300
+assert max(base[::3]) > 120
+assert sum(steady[::3]) > 3 * sum(steady[2::3])
+assert sum(flash[1::3]) > sum(steady[1::3])
+assert all(flash[i:i+3] == steady[i:i+3] for i in range(0,len(steady),3) if (i//3)%probe.width > probe.width/3)
+assert ctx.error == "GL_NO_ERROR"
+print("Vollzanbel dark pockets, scarlet glow and localized ignition passed")

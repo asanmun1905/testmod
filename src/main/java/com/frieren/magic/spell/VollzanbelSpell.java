@@ -132,11 +132,11 @@ public class VollzanbelSpell implements Spell {
             }
         }
 
-        if (arrived && shield == null && activeTicks % 6 == 0) {
+        if (arrived && actualLen < range && shield == null && activeTicks % 6 == 0) {
             ModNetworking.sendSpellVfx(serverLevel, "vollzanbel_impact", start, end, maxConeR, 14);
         }
-        if (activeTicks % 2 == 0) {
-            serverLevel.sendParticles(ParticleTypes.SMOKE, end.x, end.y, end.z, 4, 1.2, 1.0, 1.2, 0.04);
+        if (arrived && actualLen < range && shield == null && actualLen > 1 && activeTicks % 4 == 0) {
+            serverLevel.sendParticles(ParticleTypes.SMOKE, end.x, end.y, end.z, 2, 0.18, 0.12, 0.18, 0.02);
         }
     }
 
