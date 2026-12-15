@@ -1,6 +1,5 @@
 package com.frieren.magic.spell;
 
-import com.frieren.magic.mana.MagicPractice;
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.network.ModNetworking;
 import com.frieren.magic.network.SyncNephtearPacket;
@@ -185,9 +184,16 @@ public class NephtearManager {
                 net.minecraft.world.phys.shapes.CollisionContext.empty()));
         double blockDist = (blockHit.getType() != HitResult.Type.MISS) ? from.distanceToSqr(blockHit.getLocation()) : Double.MAX_VALUE;
 
+        var owner = level.getServer().getPlayerList().getPlayer(spear.ownerId);
+        Vec3 limit = bestDist <= blockDist && best != null ? bestPos
+                : blockHit.getType() == HitResult.Type.MISS ? to : blockHit.getLocation();
+        var shield = BarrierPlane.first(level, owner, from, limit, 1);
+        if (shield != null) {
+            DefensiveBarrierSpell.absorb(level, shield, "nephtear", 1.6f);
+            return true;
+        }
         if (best != null && bestDist <= blockDist) {
-            DefensiveBarrierSpell.notifyBarrierSpellHit(level, best, "nephtear", to.subtract(from));
-            MagicPractice.hit(level, spear.ownerId, best, level.damageSources().magic(), 8.0f);
+            DefensiveBarrierSpell.tracedHit(owner, best, level.damageSources().magic(), 8.0f);
             best.invulnerableTime = 0;
             best.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 1));
             best.setTicksFrozen(Math.min(200, best.getTicksFrozen() + 70));

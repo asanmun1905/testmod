@@ -49,7 +49,7 @@ def filter_pass(src, dst, before=None, intensity=None):
     draw(prog, [(x,y,0,(x+1)/2,(y+1)/2) for y in (-1,1) for x in (-1,1)],
          "3f 2f", "Position", "UV0")
 
-w, h = 1120, 192
+w, h = 1440, 192
 scene, before = target(w,h), target(w,h)
 mips = [target(w//k,h//k) for k in (2,4,8)]
 for surface in [scene, before]:
@@ -61,7 +61,7 @@ for surface in [scene, before]:
 scene.use()
 ctx.enable(gl.BLEND)
 ctx.blend_func = gl.ONE, gl.ONE
-for i, rgb in enumerate([0x74deff,0xffb6d2,0xffc356,0x74deff,0xffdb94,0x74deff,0xb5edff]):
+for i, rgb in enumerate([0x74deff,0xffb6d2,0xffc356,0x74deff,0xffdb94,0x74deff,0xb5edff,0xff99db,0xd18c52]):
     color = tuple(((rgb >> shift) & 255)/255 for shift in (16,8,0))
     verts = [((160*i+80+71*x)*2/w-1,y*(0.26 if i==0 else 0.76),0,
               2*i+(x+1)/2,(y+1)/2,*color,0.94) for y in (-1,1) for x in (-1,1)]
@@ -80,7 +80,7 @@ filter_pass(mips[0],scene,intensity=0.38)
 result = scene.read(components=3)
 assert sum(result) > sum(raw)
 assert ctx.error == "GL_NO_ERROR"
-print(f"{len(programs)} programs linked, 7 materials and selective bloom passed")
+print(f"{len(programs)} programs linked, 9 materials and selective bloom passed")
 if len(sys.argv) > 1:
     from PIL import Image
     Image.frombytes("RGB",(w,h),result,"raw","RGB",0,-1).save(sys.argv[1])
@@ -159,15 +159,76 @@ assert all(flash[i:i+3] == steady[i:i+3] for i in range(0,len(steady),3) if (i//
 assert ctx.error == "GL_NO_ERROR"
 print("Vollzanbel dark pockets, scarlet glow and localized ignition passed")
 
-# The two detached pieces must reconstruct one cell before they drift apart.
-def facet_alpha(green):
+# Every detached polygon is an exact subset of its original cracked facet.
+def facet_alpha(code, seed, width=1.0):
     probe.use()
     probe.clear()
-    draw(programs["barrier"], [(x,y,0,(x+1)/2,(y+1)/2,.58,green,1,1)
+    draw(programs["barrier"], [(x*width,y,0,(x+1)/2,(y+1)/2,.58,code/255,seed/255,1)
          for y in (-1,1) for x in (-1,1)], "3f 2f 4f", "Position", "UV0", "Color")
     return probe.read(components=4)[3::4]
 
-whole, cracked, left, right = map(facet_alpha, (.99,.64,.125,.375))
-assert sum(cracked) > sum(whole) and sum(left) > 0 and sum(right) > 0
-assert all(a + b == c and not (a and b) for a,b,c in zip(left,right,cracked))
-print("Barrier fracture and both detached halves passed")
+for width in (1, .53, .24):
+    patterns = set()
+    for seed in range(0,256,17):
+        whole, stress, cracked = (facet_alpha(code, seed, width) for code in (255,195,128))
+        pieces = [facet_alpha(16+32*i, seed, width) for i in range(4)]
+        assert sum(whole) < sum(stress) < sum(cracked)
+        assert all(any(piece) for piece in pieces)
+        for pixel, original in zip(zip(*pieces),cracked):
+            assert sum(v > 0 for v in pixel) <= 1
+            assert max(pixel) >= original
+        patterns.add(cracked)
+    assert len(patterns) >= 14
+print("Progressive cracks and four disjoint pieces at three angles passed")
+
+# Compare arrival with contact using the front cap's real Cartesian UVs.
+import math
+large["ShieldPlane"].value = (0,0,0,0)
+def cap(origin):
+    verts = []
+    for i in range(65):
+        angle = math.tau*i/64
+        x,y = math.cos(angle),math.sin(angle)
+        verts.extend([(0,0,-.8,origin,0,.5,.5,1,1),(x,y,-.8,origin+x,y,.5,.5,1,1)])
+    draw(large,verts,"3f 2f 4f","Position","UV0","Color")
+
+probe.use()
+probe.clear()
+cap(3)
+assert max(probe.read(viewport=(32,32,1,1),components=3)) < 12
+assert max(probe.read(viewport=(62,32,2,1),components=3)) > 150
+cap(6)
+assert probe.read(viewport=(32,32,1,1),components=3)[2] > 145
+print("Large free front and shield contact passed")
+
+if len(sys.argv) > 2:
+    size = 240
+    sheet = target(size*4, size*2)
+    sheet.use()
+    sheet.clear(.045,.065,.115,1)
+    ctx.enable(gl.BLEND)
+    ctx.blend_func = gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA
+    def cell(cx,cy,radius,seed,code,angle=0):
+        c,s = math.cos(angle),math.sin(angle)
+        draw(programs["barrier"],[(cx+radius*(1.18*x*c-1.022*y*s),cy+radius*(1.022*y*c+1.18*x*s),
+             0,(x+1)/2,(y+1)/2,.65,code/255,seed/255,1) for y in (-1,1) for x in (-1,1)],
+             "3f 2f 4f", "Position", "UV0", "Color")
+    for col in range(4):
+        ctx.viewport = (size*col,size,size,size)
+        if col < 3:
+            cell(0,0,.72,41,[255,198,128][col])
+        else:
+            for i in range(4):
+                a = 41*math.tau/255 + math.atan2(1 if i&2 else -1,1 if i&1 else -1)
+                cell(.26*math.cos(a),.26*math.sin(a),.72,41,16+32*i,(i-1.5)*.11)
+        ctx.viewport = (size*col,0,size,size)
+        cap(3 if col == 0 else 6)
+        if col < 2:
+            continue
+        for q in range(-2,3):
+            for j in range(-2,3):
+                if abs(q+j)>2 or (col==3 and q==j==0):
+                    continue
+                cell(.42*q,.485*(j+.5*q),.28,(q*97+j*41+41)%256,
+                     255 if col==2 else 128 if max(abs(q),abs(j),abs(q+j))==1 else 225)
+    Image.frombytes("RGB",sheet.size,sheet.read(components=3),"raw","RGB",0,-1).save(sys.argv[2])

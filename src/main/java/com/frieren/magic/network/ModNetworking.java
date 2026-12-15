@@ -52,6 +52,10 @@ public class ModNetworking {
                 }
         );
 
+        registrar.playToClient(SyncFracturesPacket.TYPE, SyncFracturesPacket.STREAM_CODEC,
+                (packet, context) -> context.enqueueWork(() ->
+                        com.frieren.magic.client.renderer.BarrierLevelRenderer.fractures(packet.owner(), packet.mask(), packet.shattered())));
+
         // Paquete de Servidor -> Cliente (Efectos visuales 3D de hechizos)
         registrar.playToClient(
                 SpawnSpellVfxPacket.TYPE,

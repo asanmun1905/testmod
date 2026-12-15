@@ -39,10 +39,22 @@ void main() {
         float edge = abs(d - 0.86);
         white = 1.0 - smoothstep(0.0, 0.023 + aa, edge);
         light = (0.75*white + 0.35*exp(-19.0*edge)) * (1.0-smoothstep(0.94,1.0,d));
-    } else { // Narrow scanning arc
+    } else if (kind < 6.5) { // Narrow scanning arc
         float d = abs(length(p)-0.76);
         white = 1.0-smoothstep(0.0,0.018+aa,d);
         light = (white+0.38*exp(-22.0*d)) * (0.58+0.42*p.x);
+    } else if (kind < 7.5) { // Five rounded lobes and a bright pollen centre
+        float r = length(p);
+        float angle = atan(p.y, abs(p.x) + 0.0001);
+        float edge = 0.62 + 0.18 * sin(5.0 * angle);
+        float centre = 1.0 - smoothstep(0.10, 0.20 + aa, r);
+        white = 0.80 * centre + 0.15 * smoothstep(0.40, 0.80, r);
+        light = (0.70 + 0.25 * centre) * (1.0 - smoothstep(edge-aa, edge+aa, r));
+    } else { // Chipped earth fragment with two planar faces
+        float edge = max(max(a.y - 0.68, a.x - 0.74), abs(p.x + 0.55 * p.y) - 0.78);
+        float facet = smoothstep(-aa, aa, p.x + 0.42 * p.y - 0.04);
+        white = 0.13 * facet;
+        light = (0.43 + 0.40 * facet) * (1.0 - smoothstep(-aa, aa, edge));
     }
     float opacity = clamp(light * vertexColor.a, 0.0, 1.0);
     if (opacity < 0.004) discard;

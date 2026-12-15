@@ -48,6 +48,30 @@ void main() {
     // Projected radius gives the same ink-to-rim ratio at oblique angles.
     float r = sqrt(max(0.0, 1.0 - ndotv * ndotv));
     vec3 ink = mix(vec3(.006,.004,.014), vec3(.038,.023,.122), smoothstep(.64,.93,r));
+    // Planar coordinates avoid a triangular seam around the arriving front.
+    if (cap && texCoord0.x > 1.5) {
+        bool contact = texCoord0.x > 4.5;
+        vec2 p = texCoord0 - vec2(contact ? 6. : 3., 0.);
+        float radius = length(p);
+        float clock = floor(GameTime * 21600.);
+        float grain = hash21(floor(gl_FragCoord.xy) + mod(clock,251.));
+        float cloud = vnoise(p*15. + .19*clock);
+        float edge = radius + .075*(grain-.5) + .088*(cloud-.5);
+        vec3 col = mix(ink,vec3(.17,.14,.59),smoothstep(.76,.932,edge));
+        col = mix(col,vec3(.89,.97,1.),smoothstep(.907,.981,edge));
+        if (contact) {
+            float a = atan(p.y,p.x+.00001);
+            vec2 dir = p/max(.001,radius);
+            float ray = vnoise(dir*5.7 + .016*clock);
+            float filament = pow(abs(cos(7.*a+1.12*sin(5.*a+radius*4.)+.61*cloud)),18.);
+            filament *= smoothstep(.18,.75,ray)*smoothstep(.06,.21,radius);
+            float strands = filament * (1.-smoothstep(.24,.83+.14*grain,radius));
+            float flash = (1.-smoothstep(.04,.44, radius))*(.86+.38*cloud);
+            col += vec3(.34,.81,1.)*(flash + .85*strands);
+        }
+        fragColor = vec4(col,fade)*ColorModulator;
+        return;
+    }
     if (cap || r < .70) {
         fragColor = vec4(ink, fade) * ColorModulator;
         return;

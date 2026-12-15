@@ -1,6 +1,5 @@
 package com.frieren.magic.spell;
 
-import com.frieren.magic.mana.MagicPractice;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -70,6 +69,8 @@ public class ReelseidenSpell implements Spell {
                 entity -> entity != player && entity.isAlive()
         );
 
+        var struckBarriers = new java.util.HashSet<LivingEntity>();
+        var contacts = new java.util.ArrayList<BarrierPlane.Contact>();
         for (LivingEntity target : candidates) {
             Vec3 targetCenter = target.getBoundingBox().getCenter();
             Vec3 toTarget = targetCenter.subtract(eyePos);
@@ -81,8 +82,12 @@ public class ReelseidenSpell implements Spell {
                 double hitRadius = (target.getBbWidth() * 0.5) + 1.35;
 
                 if (lateralDist <= hitRadius) {
-                    DefensiveBarrierSpell.notifyBarrierSpellHit(serverLevel, target, "reelseiden", look);
-                    MagicPractice.hit(player, target, serverLevel.damageSources().magic(), DAMAGE);
+                    var shield = BarrierPlane.first(level, player, eyePos, targetCenter, 1);
+                    if (shield != null) {
+                        if (struckBarriers.add(shield.owner())) contacts.add(shield);
+                        continue;
+                    }
+                    DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().magic(), DAMAGE);
                     serverLevel.sendParticles(
                             ParticleTypes.SWEEP_ATTACK,
                             targetCenter.x, targetCenter.y, targetCenter.z,
@@ -96,6 +101,8 @@ public class ReelseidenSpell implements Spell {
                 }
             }
         }
+
+        for (var shield : contacts) DefensiveBarrierSpell.absorb(serverLevel, shield, "reelseiden", DAMAGE * .2f);
 
         // Partículas afiladas de corte frontal en arco turquesa/cian
         // VFX mejorado: múltiples arcos de corte (como en la serie, Übel corta en 3 dimensiones)

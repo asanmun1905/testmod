@@ -43,6 +43,7 @@ public class DefensiveBarrierSpell implements Spell {
     private static final class Wear {
         final float[] stress = new float[BarrierPlane.CELLS.size()];
         long holes;
+        long cracks;
     }
 
     public static long broken(LivingEntity e) {
@@ -52,7 +53,23 @@ public class DefensiveBarrierSpell implements Spell {
         return w == null ? 0 : w.holes;
     }
 
-    public static void resetCells(LivingEntity e) { WEAR.remove(e); }
+    public static void resetCells(LivingEntity e) {
+        Wear wear = WEAR.remove(e);
+        if (e instanceof SpellCasterDummyEntity dummy) dummy.setHoles(0);
+        if (wear != null && wear.cracks != 0) syncFractures(e, 0);
+    }
+
+    private static void syncFractures(LivingEntity owner, long mask) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(owner,
+                new com.frieren.magic.network.SyncFracturesPacket(owner.getUUID(), mask, false));
+    }
+
+    public static void notifyShatter(LivingEntity owner) {
+        if (owner.level() instanceof ServerLevel) {
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(owner,
+                    new com.frieren.magic.network.SyncFracturesPacket(owner.getUUID(), 0, true));
+        }
+    }
 
     // Already traced shots have passed the physical plane. Suppress only their
     // own secondary frontal reduction, never unrelated attacks on other cells.
@@ -72,6 +89,7 @@ public class DefensiveBarrierSpell implements Spell {
         Wear w = WEAR.computeIfAbsent(e, key -> new Wear());
         if ((w.holes & cell.bit()) != 0) return false;
         w.stress[cell.index()] += cost;
+        if (w.stress[cell.index()] >= 18f * .4f) w.cracks |= cell.bit();
         if (w.stress[cell.index()] < 18f) return false;
         w.holes |= cell.bit();
         if (e instanceof SpellCasterDummyEntity d) d.setHoles(w.holes);
@@ -82,7 +100,7 @@ public class DefensiveBarrierSpell implements Spell {
     private static final double BARRIER_DISTANCE = BarrierPlane.DISTANCE;
     private static final Map<UUID, Float> CLIENT_INTEGRITY = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> LAST_SENT = new ConcurrentHashMap<>();
-    private static final float PROJECTILE_BLOCK_MANA_COST = 1.2f; // Coste de maná por proyectil desviado (5x más resistente)
+    static final float PROJECTILE_BLOCK_MANA_COST = 1.2f; // Coste de maná por proyectil desviado (5x más resistente)
 
     private static final Map<UUID, Boolean> ACTIVE_BARRIERS = new ConcurrentHashMap<>();
 
@@ -149,6 +167,11 @@ public class DefensiveBarrierSpell implements Spell {
             PacketDistributor.sendToPlayer(viewer, new SyncBarrierPacket(target.getUUID(),
                     isBarrierActive(target.getUUID()), integrity(target), broken(target)));
         }
+        if (event.getEntity() instanceof ServerPlayer viewer && event.getTarget() instanceof LivingEntity owner) {
+            Wear wear = WEAR.get(owner);
+            if (owner instanceof ServerPlayer || owner instanceof SpellCasterDummyEntity) PacketDistributor.sendToPlayer(viewer,
+                    new com.frieren.magic.network.SyncFracturesPacket(owner.getUUID(), wear == null ? 0 : wear.cracks, false));
+        }
     }
 
     public static void notifyBarrierSpellHit(ServerLevel level, net.minecraft.world.entity.LivingEntity target,
@@ -196,6 +219,7 @@ public class DefensiveBarrierSpell implements Spell {
                 );
             }
         } else {
+            if (isBarrierActive(playerId) && player.getData(ModAttachments.MANA).getCurrentMana() <= .001f) notifyShatter(player);
             ACTIVE_BARRIERS.remove(playerId);
             LAST_SENT.remove(playerId);
             resetCells(player);
@@ -233,6 +257,8 @@ public class DefensiveBarrierSpell implements Spell {
     public static void absorb(ServerLevel level, BarrierPlane.Contact hit, String spell, float cost) {
         LivingEntity owner = hit.owner();
         if (!BarrierPlane.active(owner)) return;
+        Wear before = WEAR.get(owner);
+        long previousCracks = before == null ? 0 : before.cracks;
         boolean opened = false;
         if ("zoltraak_large".equals(spell)) {
             // Distribute wear across the footprint, with the rim failing first.
@@ -241,15 +267,16 @@ public class DefensiveBarrierSpell implements Spell {
             double radius = com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get();
             for (var cell : BarrierPlane.CELLS) {
                 if (plane.presence(cell) <= .08f) continue;
-                Vec3 offset = plane.right().scale(cell.x()).add(plane.up().scale(cell.y()));
-                if (cell != hit.cell() && plane.center().add(offset).distanceTo(hit.axisPoint())
-                        > radius + BarrierPlane.RADIUS) continue;
+                Vec3 nearest = plane.closestInFootprint(cell, hit.axisPoint(), hit.direction());
+                if (hit.axisPoint().subtract(nearest).cross(hit.direction()).lengthSqr() > radius * radius) continue;
                 double rim = Math.min(1, Math.hypot(cell.x() / 2.52, cell.y() / 2.05));
                 opened |= strain(owner, cell, cost * (float)(.28 + .83 * rim * rim + .15 * cell.loss()));
             }
         } else {
             opened = strain(owner, hit.cell(), cost);
         }
+        Wear after = WEAR.get(owner);
+        if (after != null && after.cracks != previousCracks) syncFractures(owner, after.cracks);
         com.frieren.magic.network.ModNetworking.sendSpellVfx(level, "barrier_hit_" + spell,
                 hit.point(), hit.point().subtract(hit.normal()), integrity(owner), 8);
         if (owner instanceof SpellCasterDummyEntity dummy) {
@@ -285,11 +312,15 @@ public class DefensiveBarrierSpell implements Spell {
         var box = p.getBoundingBox().expandTowards(hit.point().subtract(start)).inflate(.4);
         if (net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(level, p, start, hit.point(), box,
                 e -> e != p.getOwner() && e.canBeHitByProjectile()) != null) return false;
-        boolean rapid = !(p instanceof ZoltraakProjectileEntity z) || z.isRapid();
-        absorb(level, hit, rapid ? "zoltraak_rapid" : "zoltraak_single", PROJECTILE_BLOCK_MANA_COST);
+        String spell = switch (p) {
+            case ZoltraakProjectileEntity z -> z.isRapid() ? "zoltraak_rapid" : "zoltraak_single";
+            case com.frieren.magic.entity.VollzanbelProjectileEntity ignored -> "vollzanbel";
+            default -> "zoltraak_rapid";
+        };
+        absorb(level, hit, spell, PROJECTILE_BLOCK_MANA_COST);
         level.playSound(null, net.minecraft.core.BlockPos.containing(hit.point()), SoundEvents.SHIELD_BLOCK,
                 SoundSource.PLAYERS, .85f, 1.4f);
-        if (p instanceof ZoltraakProjectileEntity) {
+        if (p instanceof ZoltraakProjectileEntity || p instanceof com.frieren.magic.entity.VollzanbelProjectileEntity) {
             p.setPos(hit.point());
             p.discard();
         } else {

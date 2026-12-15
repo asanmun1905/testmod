@@ -9,6 +9,7 @@ final class SpellMaterials {
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final Vec3 EAST = new Vec3(1, 0, 0);
     private static final int THREAD = 0, PETAL = 1, STAR = 2, ICE = 3, SHAFT = 4, HEX = 5, ARC = 6;
+    private static final int BLOSSOM = 7, STONE = 8;
     private static final int SKY = 0x74deff, GOLD = 0xffc356;
     private final VertexConsumer out;
     private final Matrix4f matrix;
@@ -84,14 +85,26 @@ final class SpellMaterials {
                             0.045+0.025*(i%3),i%2==0 ? SKY : 0xc3baff,fade);
                 }
             }
-            case "flower_bed", "textile_cleansing" -> {
-                boolean flowers = id.equals("flower_bed");
+            case "flower_bed" -> {
                 for (int i = 0; i < n; i++) {
-                    double a = i*2.39996 + t*(flowers ? 0.62 : 4.5);
-                    double d = radius * (flowers ? Math.sqrt((i+1.0)/n)*(0.28+0.72*t) : 0.9);
-                    Vec3 q = p.add(d*Math.cos(a), 0.12 + (flowers ? wave : t)*(0.6+i%6*0.27), d*Math.sin(a));
-                    spark(q,PETAL,(0.095+0.04*(i%3))*(0.72+0.28*Math.cos(a+t*12)),a+t*5,
-                            i%3==0 ? 0xffb6d2 : i%3==1 ? 0xb5abff : 0xffe6a9,fade);
+                    double distance = Math.sqrt((i + 0.5) / n);
+                    double bloom = Math.min(1, Math.max(0, (t - 0.48 * distance) * 5));
+                    if (bloom == 0) continue;
+                    double angle = i * 2.39996;
+                    Vec3 flower = p.add(radius * distance * Math.cos(angle), 0.12 + 0.15 * bloom,
+                            radius * distance * Math.sin(angle));
+                    int tint = i % 3 == 0 ? 0x829aff : i % 3 == 1 ? 0xffb6d2 : 0xe9d9ff;
+                    spark(flower, BLOSSOM, (0.13 + 0.035 * (i % 3)) * bloom, angle, tint, fade * bloom);
+                }
+            }
+            case "textile_cleansing" -> {
+                for (int i = 0; i < n; i++) {
+                    double angle = i * 2.39996 + t * 4.5;
+                    Vec3 q = p.add(radius * 0.9 * Math.cos(angle), 0.12 + t * (0.6 + i % 6 * 0.27),
+                            radius * 0.9 * Math.sin(angle));
+                    boolean petal = i % 4 == 0;
+                    spark(q, petal ? PETAL : STAR, petal ? 0.12 : 0.08, angle + t * 5,
+                            petal ? 0xffb6d2 : 0xc3edff, fade);
                 }
             }
             case "lost_accessories" -> {
@@ -142,8 +155,10 @@ final class SpellMaterials {
                             ICE,0.09+0.04*(i%3),a+t*4,SKY,fade);
                     else {
                         Vec3 tip = p.add(dir.scale(radius*Math.min(1,t*3))).add(0,0.09,0);
-                        streak(p.add(0,0.1,0),tip,0.09,0xff8a30,fade);
-                        spark(tip,STAR,0.24,a,GOLD,fade);
+                        streak(p.add(dir.scale(radius * t * 0.4)).add(0, 0.1, 0), tip, 0.055, 0xb99b78, fade);
+                        Vec3 debris = tip.add(0, wave * (0.35 + (i % 4) * 0.27), 0);
+                        spark(debris, STONE, 0.15 + 0.045 * (i % 3), a + t * 2.7,
+                                i % 2 == 0 ? 0x998474 : 0xbcaa8d, wave * fade);
                     }
                 }
             }

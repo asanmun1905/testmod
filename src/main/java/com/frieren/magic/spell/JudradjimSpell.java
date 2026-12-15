@@ -60,7 +60,12 @@ public class JudradjimSpell implements Spell {
             Vec3 reach = eyePos.add(look.scale(64.0));
             BlockHitResult hit = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
             Vec3 limit = hit.getLocation();
-            var shield = BarrierPlane.first(level, player, staffTip, limit, 1);
+            var shield = BarrierPlane.firstFromMuzzle(player, eyePos, staffTip, limit, look, 1, 0);
+            if (shield != null && shield.point().subtract(staffTip).dot(look) <= 0) {
+                DefensiveBarrierSpell.absorb(serverLevel, shield, "judradjim", 2f);
+                return;
+            }
+            if (limit.subtract(staffTip).dot(look) <= 0) return;
             if (shield != null) limit = shield.point();
             double distance = staffTip.distanceTo(limit);
             if (distance < .01) return;
@@ -147,13 +152,16 @@ public class JudradjimSpell implements Spell {
         BlockHitResult hit = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
         Vec3 targetPos = (hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : reach;
 
-        var shield = BarrierPlane.first(level, player, staffTip, targetPos, 1);
+        var shield = BarrierPlane.firstFromMuzzle(player, eyePos, staffTip, targetPos, look, 1, 0);
         Vec3 end = shield == null ? targetPos : shield.point();
-        com.frieren.magic.network.ModNetworking.sendSpellVfx(serverLevel, "judradjim", staffTip, end, shield == null ? 8 : 0, 22);
+        Vec3 visualStart = end.subtract(staffTip).dot(look) > 0 ? staffTip : eyePos;
+        com.frieren.magic.network.ModNetworking.sendSpellVfx(serverLevel, "judradjim", visualStart, end, shield == null ? 8 : 0, 22);
         BeamArrival.schedule(player, () -> {
-            var contact = BarrierPlane.first(level, player, staffTip, end.add(end.subtract(staffTip).normalize().scale(.01)), 1);
+            Vec3 arrivalEnd = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, player)).getLocation();
+            var contact = BarrierPlane.firstFromMuzzle(player, eyePos, staffTip, arrivalEnd, look, 1, 0);
             if (contact != null) DefensiveBarrierSpell.absorb(serverLevel, contact, "judradjim", 9);
-            else if (shield == null) impact(player, serverLevel, staffTip, end, look);
+            else if (arrivalEnd.subtract(staffTip).dot(look) > 0) impact(player, serverLevel, staffTip, arrivalEnd, look);
         });
     }
 

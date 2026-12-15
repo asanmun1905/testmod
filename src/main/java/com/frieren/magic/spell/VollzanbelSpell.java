@@ -78,7 +78,17 @@ public class VollzanbelSpell implements Spell {
                 }
             }
         }
-        var shield = BarrierPlane.first(level, player, start, end, 1);
+        BlockHitResult muzzleBlock = level.clip(new ClipContext(eyePos, start, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, player));
+        var shield = BarrierPlane.firstFromMuzzle(player, eyePos, start,
+                muzzleBlock.getType() == HitResult.Type.MISS ? end : muzzleBlock.getLocation(), look, 1, 0);
+        if (shield != null && shield.point().subtract(start).dot(look) <= 0) {
+            if (activeTicks >= 3 && activeTicks % 2 == 0) {
+                DefensiveBarrierSpell.absorb(serverLevel, shield, "vollzanbel", 1.5f);
+            }
+            return;
+        }
+        if (muzzleBlock.getType() != HitResult.Type.MISS) return;
         if (shield != null) actualLen = start.distanceTo(shield.point());
         final double finalLen = BeamTiming.front(actualLen, activeTicks, BeamTiming.FIRE);
         boolean arrived = finalLen >= actualLen;
@@ -181,13 +191,16 @@ public class VollzanbelSpell implements Spell {
         float chargeRatio = Math.min(1.0f, (float) chargeTicks / getMaxChargeTicks());
         float damage = ModConfig.VOLLZANBEL_BURST_DAMAGE.get().floatValue() + chargeRatio * 20.0f;
 
-        var shield = BarrierPlane.first(level, player, start, end, 1);
+        var shield = BarrierPlane.firstFromMuzzle(player, eyePos, start, end, look, 1, 0);
         Vec3 limit = shield == null ? end : shield.point();
-        ModNetworking.sendSpellVfx(serverLevel, "vollzanbel", start, limit, coneRadius, 10);
+        Vec3 visualStart = limit.subtract(start).dot(look) > 0 ? start : eyePos;
+        ModNetworking.sendSpellVfx(serverLevel, "vollzanbel", visualStart, limit, coneRadius, 10);
         BeamArrival.schedule(player, () -> {
-            var contact = BarrierPlane.first(level, player, start, limit.add(look.scale(.01)), 1);
+            Vec3 arrivalEnd = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE, player)).getLocation();
+            var contact = BarrierPlane.firstFromMuzzle(player, eyePos, start, arrivalEnd, look, 1, 0);
             if (contact != null) DefensiveBarrierSpell.absorb(serverLevel, contact, "vollzanbel", 7);
-            else if (shield == null) impact(player, serverLevel, start, limit, coneRadius, damage);
+            else if (arrivalEnd.subtract(start).dot(look) > 0) impact(player, serverLevel, start, arrivalEnd, coneRadius, damage);
         });
     }
 

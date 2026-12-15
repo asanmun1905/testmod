@@ -88,48 +88,68 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
         Vec3 point = start.lerp(end, a / (a - b));
         Vec3 local = point.subtract(center);
         double x = local.dot(right), y = local.dot(up);
-        boolean crossesBrokenCell = false;
+        boolean crossesGap = false;
         for (Cell cell : CELLS) {
             if (cell.contains(x, y)) {
                 if (presence(cell) > .08f) return new Intersection(point, point, cell);
-                crossesBrokenCell |= (broken & cell.bit()) != 0;
+                crossesGap = true;
             }
         }
         // Large has a finite footprint. Project hexagon edges perpendicular to the
         // beam, then find the closest point on an intact edge in that projection.
-        if (crossesBrokenCell || radius <= 0) return null;
+        if (crossesGap || radius <= 0) return null;
         Vec3 axis = end.subtract(start).normalize();
         Intersection best = null;
         double bestSq = radius * radius;
         if (local.cross(axis).lengthSqr() > (radius + 3) * (radius + 3)) return null;
         for (Cell cell : CELLS) {
             if (presence(cell) <= .08f) continue;
-            Vec3 origin = center.add(right.scale(cell.x)).add(up.scale(cell.y));
-            Vec3 prev = origin.add(right.scale(RADIUS));
-            for (int i = 1; i <= 6; i++) {
-                double angle = i * Math.PI / 3;
-                Vec3 next = origin.add(right.scale(RADIUS * Math.cos(angle))).add(up.scale(RADIUS * Math.sin(angle)));
-                Vec3 edge = next.subtract(prev).cross(axis);
-                Vec3 offset = point.subtract(prev).cross(axis);
-                double t = Math.clamp(offset.dot(edge) / Math.max(1e-12, edge.lengthSqr()), 0, 1);
-                double sq = offset.subtract(edge.scale(t)).lengthSqr();
-                if (sq < bestSq) {
-                    Vec3 candidate = prev.lerp(next, t);
-                    if (candidate.subtract(start).dot(axis) >= 0 && candidate.subtract(end).dot(axis) <= 0) {
-                        bestSq = sq;
-                        best = new Intersection(candidate, point, cell);
-                    }
-                }
-                prev = next;
+            Vec3 candidate = closestInFootprint(cell, point, axis);
+            double sq = point.subtract(candidate).cross(axis).lengthSqr();
+            double along = candidate.subtract(start).dot(axis);
+            if (sq <= bestSq && along >= 0 && candidate.subtract(end).dot(axis) <= 0) {
+                bestSq = sq;
+                best = new Intersection(candidate, point, cell);
             }
         }
         return best;
     }
 
-    public record Contact(LivingEntity owner, Vec3 point, Vec3 normal, Vec3 axisPoint, Cell cell) {
+    Vec3 closestInFootprint(Cell cell, Vec3 point, Vec3 axis) {
+        Vec3 local = point.subtract(center);
+        if (cell.contains(local.dot(right), local.dot(up))) return point;
+        Vec3 origin = center.add(right.scale(cell.x)).add(up.scale(cell.y));
+        Vec3 prev = origin.add(right.scale(RADIUS));
+        Vec3 best = prev;
+        double bestSq = Double.MAX_VALUE;
+        for (int i = 1; i <= 6; i++) {
+            double angle = i * Math.PI / 3;
+            Vec3 next = origin.add(right.scale(RADIUS * Math.cos(angle))).add(up.scale(RADIUS * Math.sin(angle)));
+            Vec3 edge = next.subtract(prev).cross(axis);
+            Vec3 offset = point.subtract(prev).cross(axis);
+            double t = Math.clamp(offset.dot(edge) / Math.max(1e-12, edge.lengthSqr()), 0, 1);
+            double sq = offset.subtract(edge.scale(t)).lengthSqr();
+            if (sq < bestSq) {
+                bestSq = sq;
+                best = prev.lerp(next, t);
+            }
+            prev = next;
+        }
+        return best;
+    }
+
+    public record Contact(LivingEntity owner, Vec3 point, Vec3 normal, Vec3 axisPoint, Cell cell, Vec3 direction) {
         public boolean inFront(Vec3 p) {
             return p.subtract(point).dot(normal) > 0;
         }
+    }
+
+    static Contact firstFromMuzzle(LivingEntity caster, Vec3 eye, Vec3 muzzle, Vec3 end, Vec3 look,
+            float tick, double radius) {
+        boolean beyondMuzzle = end.subtract(muzzle).dot(look) > 0;
+        Contact near = first(caster.level(), caster, eye, beyondMuzzle ? muzzle : end, tick);
+        if (near != null || !beyondMuzzle) return near;
+        return first(caster.level(), caster, muzzle, end, tick, radius);
     }
 
     public static Contact first(Level level, Entity caster, Vec3 start, Vec3 end, float tick) {
@@ -144,7 +164,7 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
             Intersection hit = plane.intersection(start, end, radius);
             if (hit == null) continue;
             if (best == null || start.distanceToSqr(hit.axisPoint()) < start.distanceToSqr(best.axisPoint())) {
-                best = new Contact(e, hit.point(), plane.normal(), hit.axisPoint(), hit.cell());
+                best = new Contact(e, hit.point(), plane.normal(), hit.axisPoint(), hit.cell(), end.subtract(start).normalize());
             }
         }
         return best;

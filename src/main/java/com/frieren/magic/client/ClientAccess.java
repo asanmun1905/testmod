@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 
 public class ClientAccess {
     public static void clearSpellEffects() {
+        catastraviaEndFlashUntilMs = 0L;
         CLIENT_CATASTRAVIA.clear();
         CATASTRAVIA_SHATTER_START_MS.clear();
         CATASTRAVIA_SHATTER_POS.clear();

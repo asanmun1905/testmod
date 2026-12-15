@@ -714,6 +714,7 @@ public class SpellEffectRenderer {
         if (material != null && (!ACTIVE_EFFECTS.isEmpty() || com.frieren.magic.client.ClientFlightHandler.hasFlyingPlayers())) {
             var batch = new SpellMaterials(bufferSource.getBuffer(material), poseStack.last().pose(), camPos);
             for (var fx : ACTIVE_EFFECTS) {
+                if ("barrier_hit_zoltraak_large".equals(fx.spellId)) continue;
                 String kind = fx.spellId.startsWith("barrier_hit_") ? "barrier_hit" : fx.spellId;
                 batch.effect(kind, fx.start, fx.end, fx.radius, (fx.ageTicks + partialTick) / fx.durationTicks);
             }
@@ -1202,7 +1203,7 @@ public class SpellEffectRenderer {
 
             // The dark filaments flow into the luminous seal, behind the expanding bell.
             float charge = caster instanceof Player ? Mth.clamp(elapsedSec / Math.max(.01f,chargeSec),0,1) : 1;
-            if (charge > .12f) {
+            if (charge > .12f && end.subtract(start).dot(look) > 0) {
                 poseStack.pushPose();
                 poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
                 drawInkIntake(bufferSource.getBuffer(FLAT_DEBUG_TYPE), poseStack.last().pose(),
@@ -1216,7 +1217,18 @@ public class SpellEffectRenderer {
             float beamSec = (caster instanceof Player) ? (elapsedSec - chargeSec) : elapsedSec;
             double curLen = com.frieren.magic.spell.BeamTiming.length(fullLen, elapsedSec,
                     caster instanceof Player ? chargeSec : 0, expandSpeed);
-            if (end.subtract(start).dot(look) <= 0) continue;
+            if (end.subtract(start).dot(look) <= 0) {
+                LAST_BEAM.remove(caster.getUUID());
+                if (path.shield() != null) {
+                    poseStack.pushPose();
+                    poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+                    drawShieldSpill(bufferSource.getBuffer(FLAT_DEBUG_TYPE), poseStack.last().pose(),
+                            path.shield().point(), path.shield().normal(), beamSec, camPos);
+                    bufferSource.endBatch(FLAT_DEBUG_TYPE);
+                    poseStack.popPose();
+                }
+                continue;
+            }
             float expandProgress = (float) Mth.clamp(curLen / Math.max(fullLen, 1.0), 0.0, 1.0);
             float initialPulse = 1.0f + 0.24f * (float) Math.exp(-beamSec * 9.0f);
             Vec3 curEnd = start.add(look.scale(curLen));
@@ -1251,7 +1263,9 @@ public class SpellEffectRenderer {
             float timeSec = (vfx.ageTicks + partialTick) / 20.0f;
             float expandProg = 1.0f;
             float alphaMult = 1.0f;
-            Vec3 curEnd = vfx.end;
+            var burstShield = vfx.largeContact(look, partialTick);
+            Vec3 limit = burstShield == null ? vfx.end : burstShield.axisPoint();
+            Vec3 curEnd;
             if ("zoltraak_large_retract".equals(vfx.spellId)) {
                 float retractFrac = 1.0f - progress;
                 curEnd = vfx.start.add(look.scale(fullLen * Math.max(0.08f, retractFrac)));
@@ -1260,18 +1274,23 @@ public class SpellEffectRenderer {
                 float expandT = Mth.clamp(progress * vfx.durationTicks / BeamTiming.BURST_TICKS, 0.0f, 1.0f);
                 expandProg = 1.0f - (1.0f - expandT) * (1.0f - expandT);
                 alphaMult = progress > 0.78f ? 1.0f - ((progress - 0.78f) / 0.22f) : 1.0f;
-                curEnd = vfx.start.lerp(vfx.end, expandProg);
+                curEnd = vfx.start.lerp(limit, expandProg);
             }
-            var burstShield = com.frieren.magic.spell.BarrierPlane.first(mc.level, null, vfx.start, vfx.end.add(look.scale(.05)), partialTick, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get());
             com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(expandProg, look, burstShield, camPos);
             VertexConsumer zoltraakLargeConsumer = bufferSource.getBuffer(zoltraakLargeType);
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
+            boolean contact = burstShield != null && expandProg >= 1 && !"zoltraak_large_retract".equals(vfx.spellId);
             drawZoltraakLargeTrumpet(zoltraakLargeConsumer, mat, vfx.start, curEnd, look,
-                    1.0f, alphaMult, timeSec, expandProg < 0.98f, burstShield != null && curEnd.distanceTo(burstShield.axisPoint()) < .1);
-            poseStack.popPose();
+                    1.0f, alphaMult, timeSec, expandProg < 0.98f, contact);
             bufferSource.endBatch(zoltraakLargeType);
+            if (contact) {
+                drawShieldSpill(bufferSource.getBuffer(FLAT_DEBUG_TYPE), mat, burstShield.point(),
+                        burstShield.normal(), timeSec, camPos, alphaMult);
+                bufferSource.endBatch(FLAT_DEBUG_TYPE);
+            }
+            poseStack.popPose();
         }
 
         // 2. VOLLZANBEL — Cono 3D cel-shaded en 2 pasadas (A oscura sin glow + B roja aditiva con pulso)
@@ -1298,6 +1317,7 @@ public class SpellEffectRenderer {
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
             Random rand = new Random((player.tickCount / 2) * 104729L + player.getId());
+            if (BarrierPlane.first(mc.level, player, eyePos, staffTip, partialTick) != null) staffTip = eyePos;
             var shield = BarrierPlane.first(mc.level, player, staffTip, end, partialTick);
             end = advancing(staffTip, shield == null ? end : shield.point(), ageTicks(player, partialTick), BeamTiming.LIGHTNING);
             drawJudradjimElectricNetwork(lightningConsumer, mat, camPos, staffTip, end, rand, 255);
@@ -1338,6 +1358,10 @@ public class SpellEffectRenderer {
 
             double handSign = (caster.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) ? 1.0 : -1.0;
             Vec3 start = eyePos.add(look.scale(1.65)).add(right.scale(handSign * 0.34)).add(up.scale(-0.14));
+            if (BarrierPlane.first(mc.level, caster, eyePos, start, partialTick) != null) {
+                poseStack.popPose();
+                continue;
+            }
             Vec3 end = advancing(start, clipBlockAndMob(mc.level, start, look, maxRange, caster),
                     ageTicks(caster, partialTick), BeamTiming.FIRE);
             double actualLen = start.distanceTo(end);
@@ -2574,13 +2598,14 @@ public class SpellEffectRenderer {
             consumer.addVertex(mat, (float) sb0.x, (float) sb0.y, (float) sb0.z).setColor(bnx, bny, bnz, alphaByte).setUv(0.0f, u0);
             consumer.addVertex(mat, (float) start.x, (float) start.y, (float) start.z).setColor(bnx, bny, bnz, alphaByte).setUv(0.0f, u1);
 
-            // Tapa delantera (punta en end, UV.x = 0.96 -> tipFade = 1.0)
+            // Front cap uses local XY, offset to distinguish free flight and contact.
+            float origin = shield ? 6f : 3f;
             Vec3 fe0 = end.add(n0.scale(rEnd));
             Vec3 fe1 = end.add(n1.scale(rEnd));
-            consumer.addVertex(mat, (float) end.x, (float) end.y, (float) end.z).setColor(fnx, fny, fnz, alphaByte).setUv(0.96f, u0);
-            consumer.addVertex(mat, (float) fe0.x, (float) fe0.y, (float) fe0.z).setColor(fnx, fny, fnz, alphaByte).setUv(0.96f, u0);
-            consumer.addVertex(mat, (float) fe1.x, (float) fe1.y, (float) fe1.z).setColor(fnx, fny, fnz, alphaByte).setUv(0.96f, u1);
-            consumer.addVertex(mat, (float) end.x, (float) end.y, (float) end.z).setColor(fnx, fny, fnz, alphaByte).setUv(0.96f, u1);
+            consumer.addVertex(mat, (float) end.x, (float) end.y, (float) end.z).setColor(fnx, fny, fnz, alphaByte).setUv(origin, 0);
+            consumer.addVertex(mat, (float) fe0.x, (float) fe0.y, (float) fe0.z).setColor(fnx, fny, fnz, alphaByte).setUv(origin + (float)Math.cos(a0), (float)Math.sin(a0));
+            consumer.addVertex(mat, (float) fe1.x, (float) fe1.y, (float) fe1.z).setColor(fnx, fny, fnz, alphaByte).setUv(origin + (float)Math.cos(a1), (float)Math.sin(a1));
+            consumer.addVertex(mat, (float) end.x, (float) end.y, (float) end.z).setColor(fnx, fny, fnz, alphaByte).setUv(origin, 0);
         }
     }
 
@@ -2976,6 +3001,10 @@ public class SpellEffectRenderer {
     }
 
     private static void drawShieldSpill(VertexConsumer out, Matrix4f mat, Vec3 hit, Vec3 normal, float age, Vec3 camera) {
+        drawShieldSpill(out, mat, hit, normal, age, camera, 1);
+    }
+
+    private static void drawShieldSpill(VertexConsumer out, Matrix4f mat, Vec3 hit, Vec3 normal, float age, Vec3 camera, float fade) {
         Vec3 right = normal.cross(Math.abs(normal.y) > .95 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize();
         Vec3 up = right.cross(normal);
         float radius = Math.min(1.82f, com.frieren.magic.ModConfig.largeBell());
@@ -3008,7 +3037,7 @@ public class SpellEffectRenderer {
                 Vec3 l = pos.subtract(side.scale(w)), r = pos.add(side.scale(w));
                 Vec3 il = pos.subtract(side.scale(.82 * w)), ir = pos.add(side.scale(.82 * w));
                 if (j > 0) {
-                    int alpha = (int)(250 * (1 - u * u * u));
+                    int alpha = (int)(250 * fade * (1 - u * u * u));
                     addQuad(out, mat, left, l, il, innerL, 192, 228, 255, alpha);
                     addQuad(out, mat, innerL, il, ir, innerR, 8, 5, 29, alpha);
                     addQuad(out, mat, innerR, ir, r, rightEdge, 129, 133, 255, alpha);
@@ -3018,6 +3047,13 @@ public class SpellEffectRenderer {
                 innerL = il;
                 innerR = ir;
             }
+            double phase = (age * 2.7 + .618 * i) % 1;
+            Vec3 drift = normal.scale(.6 + wave).add(radial.scale(.84)).add(tangent.scale(.28));
+            Vec3 drop = tip.add(drift.scale(phase));
+            Vec3 flank = side.scale(width * .32 * (1 - phase));
+            Vec3 longAxis = drift.scale(.13 * (1 - phase));
+            addQuad(out, mat, drop.subtract(longAxis), drop.add(flank), drop.add(longAxis), drop.subtract(flank),
+                    174, 193, 255, (int)(235 * fade * (1 - phase)));
         }
     }
 
@@ -3124,10 +3160,10 @@ public class SpellEffectRenderer {
         float age = vfx.ageTicks / 20f;
         float expandT = Mth.clamp(progress * vfx.durationTicks / BeamTiming.BURST_TICKS, 0.0f, 1.0f);
         float easeOut = 1.0f - (1.0f - expandT) * (1.0f - expandT);
-        Vec3 curEnd = vfx.start.lerp(vfx.end, easeOut);
-        drawZoltraakLargeShockwaveRings(consumer, mat, vfx.start, curEnd, look, age, fade, false,
-                com.frieren.magic.spell.BarrierPlane.first(Minecraft.getInstance().level, null, vfx.start,
-                        vfx.end.add(look.scale(.05)), 1, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get()));
+        float partial = Mth.clamp(progress * vfx.durationTicks - vfx.ageTicks, 0, 1);
+        var shield = vfx.largeContact(look, partial);
+        Vec3 curEnd = vfx.start.lerp(shield == null ? vfx.end : shield.axisPoint(), easeOut);
+        drawZoltraakLargeShockwaveRings(consumer, mat, vfx.start, curEnd, look, age, fade, false, shield);
     }
 
     private static void renderZoltraakLargeImpactSparks(VertexConsumer consumer, Matrix4f mat, ActiveVfx vfx,
@@ -4390,6 +4426,20 @@ public class SpellEffectRenderer {
         final int durationTicks;
         final long seed;
         int ageTicks = 0;
+
+        private BarrierPlane.Contact arrival;
+        private boolean arrived;
+
+        // A closed facet can stop the shot and then fall away. Do not extend
+        // the fading burst through its old impact just because the hole is new.
+        BarrierPlane.Contact largeContact(Vec3 look, float partial) {
+            if (!arrived) {
+                arrival = BarrierPlane.first(Minecraft.getInstance().level, null, start,
+                        end.add(look.scale(.05)), partial, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get());
+                arrived = ageTicks >= BeamTiming.BURST_TICKS && "zoltraak_large".equals(spellId);
+            }
+            return arrival;
+        }
 
         ActiveVfx(String spellId, Vec3 start, Vec3 end, float radius, int durationTicks, long seed) {
             this.spellId = spellId;

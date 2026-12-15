@@ -110,6 +110,8 @@ public class SpellCasterDummyEntity extends PathfinderMob {
 
     public void shatterBarrierFor(int ticks) {
         if ("defensive_barrier".equals(getSpellId())) {
+            if (entityData.get(DATA_BARRIER_BROKEN_TICKS) <= 0)
+                com.frieren.magic.spell.DefensiveBarrierSpell.notifyShatter(this);
             this.entityData.set(DATA_BARRIER_BROKEN_TICKS, Math.max(ticks, 20));
             this.barrierMana = 0.0f;
             this.entityData.set(DATA_BARRIER_INTEGRITY, 0.0f);
@@ -180,7 +182,6 @@ public class SpellCasterDummyEntity extends PathfinderMob {
                 this.ticksSinceLastBarrierHit++;
                 if (ticksSinceLastBarrierHit == 100 || entityData.get(DATA_BARRIER_BROKEN_TICKS) == 1) {
                     com.frieren.magic.spell.DefensiveBarrierSpell.resetCells(this);
-                    setHoles(0);
                 }
                 int broken = this.entityData.get(DATA_BARRIER_BROKEN_TICKS);
                 if (broken > 0) {
@@ -219,7 +220,11 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         var hit = fire ? com.frieren.magic.spell.BarrierPlane.first(level, this, start,
                 com.frieren.magic.spell.ZoltraakSpell.trace(this, start, look, range).getLocation(), 1)
                 : com.frieren.magic.spell.ZoltraakSpell.beamPath(this, eye, start, look, range, 1, large).shield();
-        if (hit == null || hit.axisPoint().subtract(start).dot(look) <= 0) return;
+        if (hit == null) return;
+        if (hit.axisPoint().subtract(start).dot(look) <= 0) {
+            com.frieren.magic.spell.DefensiveBarrierSpell.absorb(level, hit, spell, large ? 1.9f : 1.2f);
+            return;
+        }
         double distance = start.distanceTo(hit.axisPoint());
         double front = large ? com.frieren.magic.spell.BeamTiming.length(distance, tickCount / 20d, 0,
                 ModConfig.ZOLTRAAK_LARGE_EXPAND_SPEED.get()) : com.frieren.magic.spell.BeamTiming.front(distance,

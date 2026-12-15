@@ -1,15 +1,24 @@
 package com.frieren.magic.gametest;
 
 import com.frieren.magic.FrierenMagic;
+import com.frieren.magic.ModConfig;
+import com.frieren.magic.spell.BeamTiming;
+import com.frieren.magic.spell.DefensiveBarrierSpell;
+import com.mojang.authlib.GameProfile;
 import com.frieren.magic.entity.ZoltraakProjectileEntity;
 import com.frieren.magic.registry.ModEntities;
 import com.frieren.magic.spell.BarrierPlane;
 import com.frieren.magic.spell.ZoltraakSpell;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.UUID;
 
 @GameTestHolder(FrierenMagic.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -21,7 +30,7 @@ public class BarrierTests {
         var plane = BarrierPlane.of(shield, 1);
         var point = plane.center();
         var center = plane.at(point);
-        var contact = new BarrierPlane.Contact(shield, point, plane.normal(), point, center);
+        var contact = new BarrierPlane.Contact(shield, point, plane.normal(), point, center, plane.normal().scale(-1));
         for (int i = 0; i < 12; i++)
             com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_large", 2);
         h.assertTrue(shield.holes() != 0 && (shield.holes() & center.bit()) == 0, "Rim must give way first");
@@ -30,6 +39,68 @@ public class BarrierTests {
         h.assertTrue(BarrierPlane.of(shield, 1).at(point) == null, "Center did not open");
         h.assertTrue(shield.getBarrierIntegrity() > .97f, "Charged once per cell");
         h.succeed();
+    }
+
+    @GameTest(template = "archive_test")
+    public static void closeLargeSealWearsBarrier(GameTestHelper h) {
+        var shield = stationaryShield(h);
+        Vec3 normal = BarrierPlane.of(shield, 1).normal();
+        var caster = largeCaster(h, shield.getEyePosition().add(normal.scale(3)), normal);
+        try {
+            float integrity = shield.getBarrierIntegrity();
+            int active = (int) Math.ceil(20 * ModConfig.ZOLTRAAK_LARGE_CHARGE_SEC.get());
+            if (active % 8 == 0) active += 2; // The mock has no connection for the periodic cast packet.
+            new ZoltraakSpell().tickSustained(caster, h.getLevel(), active);
+            h.assertTrue(shield.getBarrierIntegrity() < integrity, "Barrier before muzzle took no wear");
+        } finally {
+            ZoltraakSpell.setVariantOverride(caster.getUUID(), "auto");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "archive_test")
+    public static void largeBurstReachesTargetWhenFacetOpensBeforeArrival(GameTestHelper h) {
+        var shield = stationaryShield(h);
+        Vec3 normal = BarrierPlane.of(shield, 1).normal();
+        var caster = largeCaster(h, shield.getEyePosition().add(normal.scale(6)), normal);
+        var target = h.spawnWithNoFreeWill(EntityType.IRON_GOLEM, 1, 1, 1);
+        target.setPos(shield.position().subtract(normal.scale(2)));
+        target.setNoGravity(true);
+        float health = target.getHealth();
+        var eye = caster.getEyePosition();
+        var contact = BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1);
+        h.assertTrue(contact != null, "Initial shot must be blocked");
+        try {
+            new ZoltraakSpell().cast(caster, h.getLevel(), 20);
+        } finally {
+            ZoltraakSpell.setVariantOverride(caster.getUUID(), "auto");
+        }
+        h.runAfterDelay(2, () -> DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_single", 18));
+        h.runAfterDelay(BeamTiming.BURST_TICKS + 2, () -> {
+            h.assertTrue(target.getHealth() < health, "Burst stayed clipped to a facet that had already opened");
+            h.succeed();
+        });
+    }
+
+    private static com.frieren.magic.entity.SpellCasterDummyEntity stationaryShield(GameTestHelper h) {
+        var shield = h.spawnWithNoFreeWill(ModEntities.DEFENSIVE_BARRIER_CASTER.get(), 1, 1, 1);
+        shield.setPos(shield.position().add(0, 12, 0));
+        shield.setYRot(0);
+        shield.setYHeadRot(0);
+        shield.setXRot(0);
+        shield.setNoGravity(true);
+        return shield;
+    }
+
+    private static ServerPlayer largeCaster(GameTestHelper h, Vec3 eye, Vec3 shieldNormal) {
+        var level = h.getLevel();
+        var caster = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "large-caster"),
+                ClientInformation.createDefault());
+        caster.setPos(eye.subtract(0, caster.getEyeHeight(), 0));
+        caster.setYRot((float) Math.toDegrees(Math.atan2(shieldNormal.x, -shieldNormal.z)));
+        caster.setXRot(0);
+        ZoltraakSpell.setVariantOverride(caster.getUUID(), "large");
+        return caster;
     }
 
     @GameTest(template = "archive_test")
