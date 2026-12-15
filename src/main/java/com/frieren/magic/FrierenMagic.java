@@ -68,6 +68,7 @@ public class FrierenMagic {
         event.put(ModEntities.ZOLTRAAK_LARGE_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
         event.put(ModEntities.VOLLZANBEL_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
         event.put(ModEntities.DEFENSIVE_BARRIER_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
+        event.put(ModEntities.PERMANENT_BARRIER_CASTER.get(), com.frieren.magic.entity.SpellCasterDummyEntity.createAttributes().build());
     }
 
     private static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {

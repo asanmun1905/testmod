@@ -74,8 +74,13 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         if (type == ModEntities.ZOLTRAAK_RAPID_CASTER.get()) return "zoltraak_rapid";
         if (type == ModEntities.ZOLTRAAK_LARGE_CASTER.get()) return "zoltraak_large";
         if (type == ModEntities.VOLLZANBEL_CASTER.get()) return "vollzanbel";
-        if (type == ModEntities.DEFENSIVE_BARRIER_CASTER.get()) return "defensive_barrier";
+        if (type == ModEntities.DEFENSIVE_BARRIER_CASTER.get() || hasPermanentBarrier()) return "defensive_barrier";
         return "zoltraak_single";
+    }
+
+    // The entity type survives saving, reloading and tracking without a custom flag.
+    public boolean hasPermanentBarrier() {
+        return getType() == ModEntities.PERMANENT_BARRIER_CASTER.get();
     }
 
     public boolean isDefensiveBarrierActive() {
@@ -94,6 +99,7 @@ public class SpellCasterDummyEntity extends PathfinderMob {
      */
     public boolean consumeBarrierMana(float amount) {
         if (!"defensive_barrier".equals(getSpellId())) return false;
+        if (hasPermanentBarrier()) return true;
         this.ticksSinceLastBarrierHit = 0;
         this.barrierMana = Math.max(0.0f, this.barrierMana - amount);
         this.entityData.set(DATA_BARRIER_INTEGRITY, this.barrierMana / MAX_BARRIER_MANA);
@@ -109,6 +115,7 @@ public class SpellCasterDummyEntity extends PathfinderMob {
     }
 
     public void shatterBarrierFor(int ticks) {
+        if (hasPermanentBarrier()) return;
         if ("defensive_barrier".equals(getSpellId())) {
             if (entityData.get(DATA_BARRIER_BROKEN_TICKS) <= 0)
                 com.frieren.magic.spell.DefensiveBarrierSpell.notifyShatter(this);
@@ -135,6 +142,10 @@ public class SpellCasterDummyEntity extends PathfinderMob {
 
     @Override
     public boolean hurt(DamageSource source, float amount) {
+        if (hasPermanentBarrier() && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && !(source.getDirectEntity() instanceof net.minecraft.world.entity.player.Player player && player.isCreative())) {
+            return false;
+        }
         if (MagicPractice.isTarget(this)) amount = Math.min(amount, Math.max(0, getHealth() - 1));
         return super.hurt(source, amount);
     }
@@ -217,8 +228,10 @@ public class SpellCasterDummyEntity extends PathfinderMob {
                 .add(0, -.14, 0);
         double range = large ? ModConfig.ZOLTRAAK_LARGE_RANGE.get()
                 : fire ? ModConfig.VOLLZANBEL_RANGE.get() : ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
-        var hit = fire ? com.frieren.magic.spell.BarrierPlane.first(level, this, start,
-                com.frieren.magic.spell.ZoltraakSpell.trace(this, start, look, range).getLocation(), 1)
+        double focus = fire ? ModConfig.VOLLZANBEL_FOCUS_RADIUS.get() : 0;
+        double slope = fire ? Math.tan(Math.toRadians(ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get())) : 0;
+        var hit = fire ? com.frieren.magic.spell.BarrierPlane.firstCone(level, this, start,
+                com.frieren.magic.spell.ZoltraakSpell.trace(this, start, look, range).getLocation(), 1, focus, slope)
                 : com.frieren.magic.spell.ZoltraakSpell.beamPath(this, eye, start, look, range, 1, large).shield();
         if (hit == null) return;
         if (hit.axisPoint().subtract(start).dot(look) <= 0) {
@@ -229,7 +242,9 @@ public class SpellCasterDummyEntity extends PathfinderMob {
         double front = large ? com.frieren.magic.spell.BeamTiming.length(distance, tickCount / 20d, 0,
                 ModConfig.ZOLTRAAK_LARGE_EXPAND_SPEED.get()) : com.frieren.magic.spell.BeamTiming.front(distance,
                 tickCount, fire ? com.frieren.magic.spell.BeamTiming.FIRE : com.frieren.magic.spell.BeamTiming.SINGLE);
-        if (front >= distance) com.frieren.magic.spell.DefensiveBarrierSpell.absorb(level, hit, spell, large ? 1.9f : 1.2f);
+        if (front < distance) return;
+        if (fire) com.frieren.magic.spell.DefensiveBarrierSpell.absorbWide(level, hit, spell, 1.2f, focus + distance * slope);
+        else com.frieren.magic.spell.DefensiveBarrierSpell.absorb(level, hit, spell, large ? 1.9f : 1.2f);
     }
 
     private void fireRapidShot(ServerLevel serverLevel) {

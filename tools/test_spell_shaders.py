@@ -232,3 +232,29 @@ if len(sys.argv) > 2:
                 cell(.42*q,.485*(j+.5*q),.28,(q*97+j*41+41)%256,
                      255 if col==2 else 128 if max(abs(q),abs(j),abs(q+j))==1 else 225)
     Image.frombytes("RGB",sheet.size,sheet.read(components=3),"raw","RGB",0,-1).save(sys.argv[2])
+
+# Camera-relative clipping applies to the incident beam and lightning only.
+# UV-encoded spill is emitted after the CPU tests each opening.
+ctx.disable(gl.BLEND)
+probe.use()
+lightning = programs["judradjim_lightning"]
+for program in (lightning,large):
+    program["ShieldPlane"].value = (-1,0,0,0)
+    probe.clear()
+    draw(program, [(x,y,-.8,(x+1)*.5,(y+1)*.5,.4,.5,1,1) for y in (-1,1) for x in (-1,1)],
+         "3f 2f 4f", "Position", "UV0", "Color")
+    assert not any(probe.read(viewport=(35,0,30,65),components=4))
+    assert any(probe.read(viewport=(0,0,30,65),components=4))
+for mode in (10,12,14,16):
+    probe.clear()
+    draw(large, [(x,y,-.8,mode+(x+1)*.5,(y+1)*.5,.4,.5,1,1)
+                 for y in (-1,1) for x in (-1,1)], "3f 2f 4f", "Position", "UV0", "Color")
+    pixels=probe.read(viewport=(35,0,20,65),components=4)
+    assert max(pixels[3::4])>200
+    if mode==16:
+        assert sum(pixels[::4]) > sum(pixels[2::4])
+    else:
+        assert sum(pixels[2::4]) > sum(pixels[::4])
+        assert max(pixels[::4])>195
+assert ctx.error=="GL_NO_ERROR"
+print("Lightning plane, seal, impact, transmitted ink and fire passed")

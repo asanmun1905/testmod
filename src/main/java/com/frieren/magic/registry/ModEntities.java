@@ -79,6 +79,9 @@ public class ModEntities {
     public static final DeferredHolder<EntityType<?>, EntityType<SpellCasterDummyEntity>> DEFENSIVE_BARRIER_CASTER =
             registerDummyCaster("defensive_barrier_caster");
 
+    public static final DeferredHolder<EntityType<?>, EntityType<SpellCasterDummyEntity>> PERMANENT_BARRIER_CASTER =
+            registerDummyCaster("permanent_barrier_caster");
+
     private static DeferredHolder<EntityType<?>, EntityType<SpellCasterDummyEntity>> registerDummyCaster(String name) {
         return ENTITIES.register(name, () ->
                 EntityType.Builder.<SpellCasterDummyEntity>of(SpellCasterDummyEntity::new, MobCategory.MISC)

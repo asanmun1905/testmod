@@ -61,6 +61,11 @@ public class ModItems {
                     () -> new com.frieren.magic.item.CasterEgg(
                             ModEntities.DEFENSIVE_BARRIER_CASTER, 0x164E63, 0x67E8F9, new Item.Properties()));
 
+    public static final DeferredItem<net.neoforged.neoforge.common.DeferredSpawnEggItem> PERMANENT_BARRIER_CASTER_SPAWN_EGG =
+            ITEMS.register("permanent_barrier_caster_spawn_egg",
+                    () -> new com.frieren.magic.item.CasterEgg(
+                            ModEntities.PERMANENT_BARRIER_CASTER, 0x087F91, 0xFFE380, new Item.Properties()));
+
     // Pociones y Objetos Folclóricos de Frieren
     public static final DeferredItem<ClothesDissolvingPotionItem> CLOTHES_DISSOLVING_POTION = ITEMS.register("clothes_dissolving_potion",
             () -> new ClothesDissolvingPotionItem(new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));

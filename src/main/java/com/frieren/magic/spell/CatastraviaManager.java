@@ -177,6 +177,13 @@ public class CatastraviaManager {
                     .add(up.scale(Math.sin(baseAng) * orbitR * 0.88))
                     .add(fwd.scale(depthOffset));
 
+            // A close shield can sit between the caster and an orbiting focus.
+            var close = BarrierPlane.first(inst.level, caster, inst.origin, focusPos, 1);
+            if (close != null) {
+                DefensiveBarrierSpell.absorb(inst.level, close, "catastravia", 2f);
+                continue;
+            }
+
             int seed = (inst.id * 73856093) ^ (burstTick * 19349663) ^ (f * 83492791);
             Random rand = new Random(seed);
 

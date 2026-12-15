@@ -33,6 +33,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.ZOLTRAAK_LARGE_CASTER_SPAWN_EGG.get());
                         output.accept(ModItems.VOLLZANBEL_CASTER_SPAWN_EGG.get());
                         output.accept(ModItems.DEFENSIVE_BARRIER_CASTER_SPAWN_EGG.get());
+                        output.accept(ModItems.PERMANENT_BARRIER_CASTER_SPAWN_EGG.get());
 
                         // Bloques y Flora
                         output.accept(ModItems.MANA_CRYSTAL_ORE.get());

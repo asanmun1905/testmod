@@ -38,6 +38,35 @@ void main() {
     }
 
     vec3 N = normalize(viewNormal);
+    // 10 seal lip, 12 impact fan, 14 transmitted ink, 16 transmitted flame.
+    if (texCoord0.x > 9.) {
+        float kind = 2.*floor(texCoord0.x*.5);
+        float u = texCoord0.x-kind;
+        float y = abs(2.*texCoord0.y-1.);
+        float t = GameTime*1200.;
+        float seed = 49.*vertexColor.r;
+        float v = u*7.-t*5.+seed;
+        float smoke = vnoise(vec2(v,texCoord0.y*3.+seed));
+        float dust = hash21(floor(gl_FragCoord.xy)+mod(floor(t*23.),211.));
+        float edge = y + .24*(smoke-.5)+.19*(dust-.5);
+        float opacity = (1.-smoothstep(.87,1.04,edge))*(1.-smoothstep(.69,1.,u));
+        if (opacity*fade < .035) discard;
+        vec3 col;
+        if (kind > 15.) {
+            float flame = smoothstep(.29,.64,smoke+.25*y);
+            col = mix(vec3(.09,.005,.14),vec3(1.,.04,.012),flame);
+            col += vec3(.6,.47,.12)*smoothstep(.68,.92,edge);
+        } else {
+            bool shock = kind > 11. && kind < 13.;
+            vec3 tint = shock ? vec3(.025,.34,1.) : vec3(.13,.095,.59);
+            float streak = clamp(edge + .24*(smoke-.5),0.,1.);
+            col = mix(vec3(.004,.002,.013),tint,smoothstep(.31,.67,streak));
+            col = mix(col,vec3(.9,.98,1.),smoothstep(.63,.82,streak));
+            if (shock) col += vec3(.035,.49,.95)*pow(smoke,3.);
+        }
+        fragColor = vec4(col,opacity*fade)*ColorModulator;
+        return;
+    }
     vec3 V = normalize(-viewPos);
     // Evaluate the silhouette in the cross-section. An axial view would
     // otherwise turn every radial normal into a grazing angle.

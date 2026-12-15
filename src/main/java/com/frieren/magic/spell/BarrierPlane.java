@@ -88,16 +88,14 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
         Vec3 point = start.lerp(end, a / (a - b));
         Vec3 local = point.subtract(center);
         double x = local.dot(right), y = local.dot(up);
-        boolean crossesGap = false;
         for (Cell cell : CELLS) {
             if (cell.contains(x, y)) {
                 if (presence(cell) > .08f) return new Intersection(point, point, cell);
-                crossesGap = true;
             }
         }
         // Large has a finite footprint. Project hexagon edges perpendicular to the
         // beam, then find the closest point on an intact edge in that projection.
-        if (crossesGap || radius <= 0) return null;
+        if (radius <= 0) return null;
         Vec3 axis = end.subtract(start).normalize();
         Intersection best = null;
         double bestSq = radius * radius;
@@ -157,16 +155,55 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
     }
 
     public static Contact first(Level level, Entity caster, Vec3 start, Vec3 end, float tick, double radius) {
+        return firstCone(level, caster, start, end, tick, radius, 0);
+    }
+
+    /** Radius is evaluated at each shield's plane, not at the far end of the cone. */
+    public static Contact firstCone(Level level, Entity caster, Vec3 start, Vec3 end, float tick,
+                                    double focus, double slope) {
+        double radius = focus + slope * start.distanceTo(end);
         Contact best = null;
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(5 + radius),
                 e -> e != caster && active(e))) {
             var plane = of(e, tick);
-            Intersection hit = plane.intersection(start, end, radius);
+            double localRadius = focus;
+            if (slope > 0) {
+                double approach = start.subtract(end).dot(plane.normal);
+                if (approach <= 1e-8) continue;
+                double t = start.subtract(plane.center).dot(plane.normal) / approach;
+                if (t < 0 || t > 1) continue;
+                localRadius += (radius - focus) * t;
+            }
+            Intersection hit = plane.intersection(start, end, localRadius);
             if (hit == null) continue;
             if (best == null || start.distanceToSqr(hit.axisPoint()) < start.distanceToSqr(best.axisPoint())) {
                 best = new Contact(e, hit.point(), plane.normal(), hit.axisPoint(), hit.cell(), end.subtract(start).normalize());
             }
         }
         return best;
+    }
+
+    /** Nine parallel lanes for a beam, diverging lanes for a cone. Sample before
+     * applying wear so the pulse which opens a hole is still stopped there. */
+    static float exposure(LivingEntity caster, LivingEntity target, Vec3 start, Vec3 axis,
+                          double focus, double slope) {
+        Vec3 center = target.getBoundingBox().getCenter();
+        Vec3 right = axis.cross(Math.abs(axis.y) > .95 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize();
+        Vec3 up = right.cross(axis);
+        double width = target.getBbWidth() * .4;
+        double height = width + (target.getBbHeight() * .4 - width) * Math.abs(up.y);
+        int clear = 0, samples = 0;
+        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+            Vec3 point = center.add(right.scale(x * width)).add(up.scale(y * height));
+            Vec3 delta = point.subtract(start);
+            double distance = delta.dot(axis);
+            double radius = focus + slope * distance;
+            Vec3 offset = delta.subtract(axis.scale(distance));
+            if (distance <= 0 || offset.lengthSqr() > radius * radius) continue;
+            samples++;
+            Vec3 origin = start.add(offset.scale(focus / radius));
+            if (first(caster.level(), caster, origin, point, 1) == null) clear++;
+        }
+        return samples == 0 ? 0 : (float) clear / samples;
     }
 }

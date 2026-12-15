@@ -78,8 +78,30 @@ public class BarrierTests {
         h.runAfterDelay(2, () -> DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_single", 18));
         h.runAfterDelay(BeamTiming.BURST_TICKS + 2, () -> {
             h.assertTrue(target.getHealth() < health, "Burst stayed clipped to a facet that had already opened");
+            h.assertTrue(health - target.getHealth() < ModConfig.ZOLTRAAK_LARGE_BURST_DAMAGE.get(),
+                    "A small gap passed a full beam");
             h.succeed();
         });
+    }
+
+    @GameTest(template = "archive_test")
+    public static void coneUsesLocalRadiusAndWearsMultipleCells(GameTestHelper h) {
+        var shield = stationaryShield(h);
+        var plane = BarrierPlane.of(shield, 1);
+        Vec3 start = plane.center().add(plane.normal().scale(6));
+        Vec3 end = shield.getEyePosition();
+        var contact = BarrierPlane.firstCone(h.getLevel(), null, start, end, 1, .15, .25);
+        h.assertTrue(contact != null && contact.owner() == shield, "Cone missed shield");
+        DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_single", 18);
+        h.assertTrue(BarrierPlane.firstCone(h.getLevel(), null, start, end, 1, .05, .03) == null,
+                "Narrow cone should fit through the gap");
+        var wide = BarrierPlane.firstCone(h.getLevel(), null, start, end, 1, .15, .25);
+        h.assertTrue(wide != null, "Cone lost contact with adjacent facets");
+        DefensiveBarrierSpell.absorbWide(h.getLevel(), wide, "vollzanbel", 65, 1.65);
+        h.assertTrue(Long.bitCount(shield.holes()) > 2, "Cone only damaged one facet");
+        h.assertTrue(BarrierPlane.of(shield, 1).at(plane.center().add(plane.right().scale(2.40)).add(plane.up().scale(BarrierPlane.HEIGHT * .5))) != null,
+                "Cone damaged a facet outside the footprint");
+        h.succeed();
     }
 
     private static com.frieren.magic.entity.SpellCasterDummyEntity stationaryShield(GameTestHelper h) {
@@ -193,8 +215,10 @@ public class BarrierTests {
         com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), centerHit, "zoltraak_single", 10);
         h.assertTrue(BarrierPlane.of(shield, 1).at(point) != null, "Facet broke prematurely");
         com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), centerHit, "zoltraak_single", 10);
-        h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1, 3.2) == null,
+        h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1) == null,
                 "Adjacent cells sealed the hole");
+        h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1, 3.2) != null,
+                "One missing cell released the whole beam");
         Vec3 neighbor = plane.up().scale(BarrierPlane.HEIGHT);
         h.assertTrue(BarrierPlane.first(h.getLevel(), caster, eye.add(neighbor), shield.getEyePosition().add(neighbor), 1) != null,
                 "Neighbor lost collision");

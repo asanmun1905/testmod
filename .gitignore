@@ -40,3 +40,6 @@ repo/
 !**/src/**/repo/
 
 reference_mods/*.exe
+
+# Local Minecraft renderer test logs
+/logs/

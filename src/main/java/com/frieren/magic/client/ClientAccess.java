@@ -7,8 +7,6 @@ public class ClientAccess {
     public static void clearSpellEffects() {
         catastraviaEndFlashUntilMs = 0L;
         CLIENT_CATASTRAVIA.clear();
-        CATASTRAVIA_SHATTER_START_MS.clear();
-        CATASTRAVIA_SHATTER_POS.clear();
         CLIENT_NEEDLES.clear();
         NEEDLE_IMPACTS.clear();
         FOCUS_FLASH_UNTIL_MS.clear();
@@ -56,17 +54,11 @@ public class ClientAccess {
 
     private static final java.util.Map<Integer, com.frieren.magic.network.SyncCatastraviaPacket> CLIENT_CATASTRAVIA =
             new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Map<Integer, Long> CATASTRAVIA_SHATTER_START_MS =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Map<Integer, net.minecraft.world.phys.Vec3> CATASTRAVIA_SHATTER_POS =
-            new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile long catastraviaEndFlashUntilMs = 0L;
 
     public static void syncCatastravia(com.frieren.magic.network.SyncCatastraviaPacket packet) {
         if (packet.remove()) {
             var removed = CLIENT_CATASTRAVIA.remove(packet.id());
-            CATASTRAVIA_SHATTER_START_MS.remove(packet.id());
-            CATASTRAVIA_SHATTER_POS.remove(packet.id());
             var mc = Minecraft.getInstance();
             if (removed != null && mc.player != null && removed.casterId() == mc.player.getId()
                     && removed.phase() >= 1) {
@@ -74,28 +66,7 @@ public class ClientAccess {
             }
         } else {
             CLIENT_CATASTRAVIA.put(packet.id(), packet);
-            if (packet.barrierShattered() || packet.phase() == 3) {
-                CATASTRAVIA_SHATTER_START_MS.putIfAbsent(packet.id(), System.currentTimeMillis());
-                CATASTRAVIA_SHATTER_POS.putIfAbsent(packet.id(), new net.minecraft.world.phys.Vec3(packet.tx(), packet.ty(), packet.tz()));
-            }
         }
-    }
-
-    /**
-     * Devuelve el progreso [0..1] de la rotura de barrera hexagonal para una instancia de Catastravia,
-     * o -1 si no ha ocurrido o ya finalizó.
-     */
-    public static float getCatastraviaShatterProgress(int id) {
-        Long start = CATASTRAVIA_SHATTER_START_MS.get(id);
-        if (start == null) return -1.0f;
-        float elapsedSec = (System.currentTimeMillis() - start) / 1000.0f;
-        if (elapsedSec > 1.05f) return -1.0f;
-        float steppedSec = (float) (Math.floor(elapsedSec * 12.0f) / 12.0f);
-        return Math.min(1.0f, steppedSec / 0.95f);
-    }
-
-    public static net.minecraft.world.phys.Vec3 getCatastraviaShatterPos(int id) {
-        return CATASTRAVIA_SHATTER_POS.get(id);
     }
 
     public static float getCatastraviaEndFlashAlpha() {
@@ -263,7 +234,7 @@ public class ClientAccess {
             n.curveT = nextT;
 
             if (hit) {
-                if (NEEDLE_IMPACTS.size() < 96) {
+                if (barrier == null && NEEDLE_IMPACTS.size() < 96) {
                     NEEDLE_IMPACTS.add(new NeedleImpact(hitPos, n.seed));
                 }
                 CLIENT_NEEDLES.remove(n);

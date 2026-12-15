@@ -63,6 +63,8 @@ public class FrierenClientModEvents {
                     com.frieren.magic.client.renderer.SpellCasterDummyRenderer::new);
             event.registerEntityRenderer(ModEntities.DEFENSIVE_BARRIER_CASTER.get(),
                     com.frieren.magic.client.renderer.SpellCasterDummyRenderer::new);
+            event.registerEntityRenderer(ModEntities.PERMANENT_BARRIER_CASTER.get(),
+                    com.frieren.magic.client.renderer.SpellCasterDummyRenderer::new);
         });
     }
 }

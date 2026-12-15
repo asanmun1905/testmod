@@ -155,7 +155,7 @@ public class JudradjimSpell implements Spell {
         var shield = BarrierPlane.firstFromMuzzle(player, eyePos, staffTip, targetPos, look, 1, 0);
         Vec3 end = shield == null ? targetPos : shield.point();
         Vec3 visualStart = end.subtract(staffTip).dot(look) > 0 ? staffTip : eyePos;
-        com.frieren.magic.network.ModNetworking.sendSpellVfx(serverLevel, "judradjim", visualStart, end, shield == null ? 8 : 0, 22);
+        com.frieren.magic.network.ModNetworking.sendSpellVfx(serverLevel, "judradjim", visualStart, targetPos, 8, 22);
         BeamArrival.schedule(player, () -> {
             Vec3 arrivalEnd = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER,
                     ClipContext.Fluid.NONE, player)).getLocation();

@@ -232,6 +232,18 @@ public class FrierenShaders {
         return BLACK_HOLE_RENDER_TYPE;
     }
 
+    public static void clipLightning(com.frieren.magic.spell.BarrierPlane.Contact contact,
+                                     net.minecraft.world.phys.Vec3 camera) {
+        if (judradjimLightningShader == null) return;
+        var plane = judradjimLightningShader.getUniform("ShieldPlane");
+        if (plane == null) return;
+        if (contact == null) plane.set(0f,0f,0f,1f);
+        else {
+            var n = contact.normal();
+            plane.set((float)n.x, (float)n.y, (float)n.z, (float)n.dot(camera.subtract(contact.point()))-.03f);
+        }
+    }
+
     public static RenderType getJudradjimLightningRenderType() {
         return JUDRADJIM_LIGHTNING_RENDER_TYPE;
     }

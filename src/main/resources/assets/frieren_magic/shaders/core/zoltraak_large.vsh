@@ -29,7 +29,7 @@ void main() {
     vec3 displacedPos = Position + worldNormal * (n * amp);
 
     // Stop the near side of an oblique cross-section on the shield, including displacement.
-    float behind = min(dot(ShieldPlane, vec4(displacedPos, 1.0)), 0.0);
+    float behind = UV0.x > 9.0 ? 0.0 : min(dot(ShieldPlane, vec4(displacedPos, 1.0)), 0.0);
     displacedPos -= behind * ShieldPlane.xyz;
     vec4 mvPos = ModelViewMat * vec4(displacedPos, 1.0);
     gl_Position = ProjMat * mvPos;

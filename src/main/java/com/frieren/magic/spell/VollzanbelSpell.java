@@ -80,16 +80,17 @@ public class VollzanbelSpell implements Spell {
         }
         BlockHitResult muzzleBlock = level.clip(new ClipContext(eyePos, start, ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.NONE, player));
-        var shield = BarrierPlane.firstFromMuzzle(player, eyePos, start,
-                muzzleBlock.getType() == HitResult.Type.MISS ? end : muzzleBlock.getLocation(), look, 1, 0);
-        if (shield != null && shield.point().subtract(start).dot(look) <= 0) {
+        var near = BarrierPlane.first(level, player, eyePos,
+                muzzleBlock.getType() == HitResult.Type.MISS ? start : muzzleBlock.getLocation(), 1);
+        if (near != null) {
             if (activeTicks >= 3 && activeTicks % 2 == 0) {
-                DefensiveBarrierSpell.absorb(serverLevel, shield, "vollzanbel", 1.5f);
+                DefensiveBarrierSpell.absorb(serverLevel, near, "vollzanbel", 1.5f);
             }
             return;
         }
         if (muzzleBlock.getType() != HitResult.Type.MISS) return;
-        if (shield != null) actualLen = start.distanceTo(shield.point());
+        var shield = BarrierPlane.firstCone(level, player, start, end, 1, focusRadius, tanHalfAngle);
+        double contactDist = shield == null ? actualLen : start.distanceTo(shield.axisPoint());
         final double finalLen = BeamTiming.front(actualLen, activeTicks, BeamTiming.FIRE);
         boolean arrived = finalLen >= actualLen;
         end = start.add(look.scale(finalLen));
@@ -112,7 +113,7 @@ public class VollzanbelSpell implements Spell {
             AABB coneBox = new AABB(start, end).inflate(maxConeR + 0.75);
             List<LivingEntity> targets = serverLevel.getEntitiesOfClass(LivingEntity.class, coneBox,
                     e -> {
-                        if (e == player || !e.isAlive() || (shield != null && !shield.inFront(e.getBoundingBox().getCenter()))) return false;
+                        if (e == player || !e.isAlive()) return false;
                         Vec3 toTarget = e.getBoundingBox().getCenter().subtract(start);
                         double proj = toTarget.dot(look);
                         if (proj < -0.25 || proj > finalLen + 0.4) return false;
@@ -122,11 +123,14 @@ public class VollzanbelSpell implements Spell {
                         return perpDist <= allowedR;
                     });
             for (LivingEntity target : targets) {
-                target.setRemainingFireTicks(160);
-                DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().inFire(), pulsedDmg);
+                float exposure = shield == null ? 1 : BarrierPlane.exposure(player, target, start, look, focusRadius, tanHalfAngle);
+                if (exposure <= 0) continue;
+                target.setRemainingFireTicks((int)(160 * exposure));
+                DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().inFire(), pulsedDmg * exposure);
                 target.invulnerableTime = 0;
             }
-            if (arrived && shield != null) DefensiveBarrierSpell.absorb(serverLevel, shield, "vollzanbel", 1.5f);
+            if (shield != null && finalLen >= contactDist) DefensiveBarrierSpell.absorbWide(serverLevel,
+                    shield, "vollzanbel", 1.5f, focusRadius + contactDist * tanHalfAngle);
             if (arrived && shield == null && hit.getType() != HitResult.Type.MISS && hit.getLocation().distanceToSqr(end) < .001
                     && ModConfig.VOLLZANBEL_ALLOW_BLOCK_MELTING.get()
                     && serverLevel.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
@@ -191,29 +195,42 @@ public class VollzanbelSpell implements Spell {
         float chargeRatio = Math.min(1.0f, (float) chargeTicks / getMaxChargeTicks());
         float damage = ModConfig.VOLLZANBEL_BURST_DAMAGE.get().floatValue() + chargeRatio * 20.0f;
 
+        double focus = ModConfig.VOLLZANBEL_FOCUS_RADIUS.get();
+        double slope = Math.tan(Math.toRadians(ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get()));
         var shield = BarrierPlane.firstFromMuzzle(player, eyePos, start, end, look, 1, 0);
         Vec3 limit = shield == null ? end : shield.point();
         Vec3 visualStart = limit.subtract(start).dot(look) > 0 ? start : eyePos;
-        ModNetworking.sendSpellVfx(serverLevel, "vollzanbel", visualStart, limit, coneRadius, 10);
+        ModNetworking.sendSpellVfx(serverLevel, "vollzanbel", visualStart, end, coneRadius, 10);
         BeamArrival.schedule(player, () -> {
             Vec3 arrivalEnd = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER,
                     ClipContext.Fluid.NONE, player)).getLocation();
-            var contact = BarrierPlane.firstFromMuzzle(player, eyePos, start, arrivalEnd, look, 1, 0);
-            if (contact != null) DefensiveBarrierSpell.absorb(serverLevel, contact, "vollzanbel", 7);
-            else if (arrivalEnd.subtract(start).dot(look) > 0) impact(player, serverLevel, start, arrivalEnd, coneRadius, damage);
+            boolean beyond = arrivalEnd.subtract(start).dot(look) > 0;
+            var near = BarrierPlane.first(level, player, eyePos, beyond ? start : arrivalEnd, 1);
+            if (near != null) DefensiveBarrierSpell.absorb(serverLevel, near, "vollzanbel", 7);
+            else if (beyond) impact(player, serverLevel, start, arrivalEnd, look, focus, slope, damage);
         });
     }
 
-    private void impact(ServerPlayer player, ServerLevel serverLevel, Vec3 start, Vec3 end, float coneRadius, float damage) {
-        AABB coneBox = new AABB(start, end).inflate(coneRadius);
+    private void impact(ServerPlayer player, ServerLevel serverLevel, Vec3 start, Vec3 end, Vec3 look,
+                        double focus, double slope, float damage) {
+        double length = start.distanceTo(end);
+        var shield = BarrierPlane.firstCone(serverLevel, player, start, end, 1, focus, slope);
+        AABB coneBox = new AABB(start, end).inflate(focus + slope * length);
         List<LivingEntity> targets = serverLevel.getEntitiesOfClass(LivingEntity.class, coneBox,
                 e -> e != player && e.isAlive());
         for (LivingEntity target : targets) {
-            target.setRemainingFireTicks(180);
-            com.frieren.magic.spell.DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().inFire(), damage);
+            Vec3 delta = target.getBoundingBox().getCenter().subtract(start);
+            double distance = delta.dot(look);
+            if (distance < 0 || distance > length
+                    || delta.cross(look).length() > focus + slope * distance + target.getBbWidth() * .45) continue;
+            float exposure = shield == null ? 1 : BarrierPlane.exposure(player, target, start, look, focus, slope);
+            if (exposure <= 0) continue;
+            target.setRemainingFireTicks((int)(180 * exposure));
+            DefensiveBarrierSpell.tracedHit(player, target, serverLevel.damageSources().inFire(), damage * exposure);
         }
-
-        ModNetworking.sendSpellVfx(serverLevel, "vollzanbel_impact", start, end, coneRadius, 22);
+        if (shield != null) DefensiveBarrierSpell.absorbWide(serverLevel, shield, "vollzanbel", 7,
+                focus + slope * start.distanceTo(shield.axisPoint()));
+        else ModNetworking.sendSpellVfx(serverLevel, "vollzanbel_impact", start, end, (float)(focus + slope * length), 22);
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 2.0f, 0.45f);
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),

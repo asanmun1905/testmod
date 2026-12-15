@@ -196,3 +196,7 @@ idea {
 test {
     useJUnitPlatform()
 }
+
+// Renderer geometry tests exercise the real Minecraft vertex and vector APIs.
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath

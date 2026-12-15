@@ -689,11 +689,6 @@ public class SpellEffectRenderer {
             renderCatastraviaCrescentsPass(crescentConsumer, mc, poseStack, camPos, partialTick);
             bufferSource.endBatch(CATASTRAVIA_CRESCENT_TYPE);
 
-            var hexType = com.frieren.magic.client.FrierenShaders.getCatastraviaHexRenderType();
-            com.frieren.magic.client.FrierenShaders.applyCatastraviaHexUniforms();
-            VertexConsumer hexConsumer = bufferSource.getBuffer(hexType);
-            renderCatastraviaHexBarrierPass(hexConsumer, mc, poseStack, camPos, partialTick);
-            bufferSource.endBatch(hexType);
         }
 
         lastActiveLargeRings = 0;
@@ -714,7 +709,8 @@ public class SpellEffectRenderer {
         if (material != null && (!ACTIVE_EFFECTS.isEmpty() || com.frieren.magic.client.ClientFlightHandler.hasFlyingPlayers())) {
             var batch = new SpellMaterials(bufferSource.getBuffer(material), poseStack.last().pose(), camPos);
             for (var fx : ACTIVE_EFFECTS) {
-                if ("barrier_hit_zoltraak_large".equals(fx.spellId)) continue;
+                if ("barrier_hit_zoltraak_large".equals(fx.spellId) || "barrier_hit_catastravia".equals(fx.spellId)
+                        || "barrier_hit_vollzanbel".equals(fx.spellId)) continue;
                 String kind = fx.spellId.startsWith("barrier_hit_") ? "barrier_hit" : fx.spellId;
                 batch.effect(kind, fx.start, fx.end, fx.radius, (fx.ageTicks + partialTick) / fx.durationTicks);
             }
@@ -891,8 +887,13 @@ public class SpellEffectRenderer {
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
             Random rand = new Random(vfx.seed + (vfx.ageTicks / 2) * 31L);
+            var shield = vfx.lightningContact(partialTick);
+            com.frieren.magic.client.FrierenShaders.clipLightning(shield, camPos);
             drawJudradjimElectricNetwork(lightningConsumer, mat, camPos, vfx.start,
-                    vfx.start.lerp(vfx.end, Math.min(1, (vfx.ageTicks + partialTick) / BeamTiming.BURST_TICKS)), rand, alpha);
+                    vfx.start.lerp(shield == null ? vfx.end : shield.point(),
+                            Math.min(1, (vfx.ageTicks + partialTick) / BeamTiming.BURST_TICKS)), rand, alpha);
+            bufferSource.endBatch(lightningType);
+            lightningConsumer = bufferSource.getBuffer(lightningType);
             poseStack.popPose();
         }
         bufferSource.endBatch(lightningType);
@@ -1206,9 +1207,12 @@ public class SpellEffectRenderer {
             if (charge > .12f && end.subtract(start).dot(look) > 0) {
                 poseStack.pushPose();
                 poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
-                drawInkIntake(bufferSource.getBuffer(FLAT_DEBUG_TYPE), poseStack.last().pose(),
-                        start, look, elapsedSec, charge, camPos);
-                bufferSource.endBatch(FLAT_DEBUG_TYPE);
+                com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(1, look, null, camPos);
+                double grow = caster instanceof Player player && player.getUseItem().getItem() instanceof com.frieren.magic.item.StaffItem staff
+                        ? Math.min(1, (player.getTicksUsingItem()+partialTick)*staff.getCastSpeedModifier()/12.) : 1;
+                BeamSpill.seal(bufferSource.getBuffer(zoltraakLargeType), poseStack.last().pose(), start, look,
+                        com.frieren.magic.ModConfig.largeBell()*1.18*(.75+.25*grow), elapsedSec, charge, camPos, lowSpill());
+                bufferSource.endBatch(zoltraakLargeType);
                 poseStack.popPose();
             }
             if (caster instanceof Player && elapsedSec < chargeSec) {
@@ -1222,9 +1226,8 @@ public class SpellEffectRenderer {
                 if (path.shield() != null) {
                     poseStack.pushPose();
                     poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
-                    drawShieldSpill(bufferSource.getBuffer(FLAT_DEBUG_TYPE), poseStack.last().pose(),
-                            path.shield().point(), path.shield().normal(), beamSec, camPos);
-                    bufferSource.endBatch(FLAT_DEBUG_TYPE);
+                    spill(bufferSource, poseStack.last().pose(), path.shield(), look, camPos, partialTick,
+                            com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get(), 0, 0, beamSec, 1);
                     poseStack.popPose();
                 }
                 continue;
@@ -1246,9 +1249,10 @@ public class SpellEffectRenderer {
             }
             bufferSource.endBatch(zoltraakLargeType);
             if (path.shield() != null && curLen >= fullLen - .05) {
-                drawShieldSpill(bufferSource.getBuffer(FLAT_DEBUG_TYPE), mat, path.shield().point(),
-                        path.shield().normal(), beamSec, camPos);
-                bufferSource.endBatch(FLAT_DEBUG_TYPE);
+                double travel = BeamTiming.length(start.distanceTo(path.block().getLocation()), elapsedSec,
+                        caster instanceof Player ? chargeSec : 0, expandSpeed);
+                spill(bufferSource, mat, path.shield(), look, camPos, partialTick,
+                        com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get(), travel-fullLen, 0, beamSec, 1);
             }
             poseStack.popPose();
         }
@@ -1282,13 +1286,16 @@ public class SpellEffectRenderer {
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
             boolean contact = burstShield != null && expandProg >= 1 && !"zoltraak_large_retract".equals(vfx.spellId);
+            if (!"zoltraak_large_retract".equals(vfx.spellId))
+                BeamSpill.seal(zoltraakLargeConsumer, mat, vfx.start, look,
+                        com.frieren.magic.ModConfig.largeBell()*1.18, timeSec, alphaMult, camPos, lowSpill());
             drawZoltraakLargeTrumpet(zoltraakLargeConsumer, mat, vfx.start, curEnd, look,
                     1.0f, alphaMult, timeSec, expandProg < 0.98f, contact);
             bufferSource.endBatch(zoltraakLargeType);
             if (contact) {
-                drawShieldSpill(bufferSource.getBuffer(FLAT_DEBUG_TYPE), mat, burstShield.point(),
-                        burstShield.normal(), timeSec, camPos, alphaMult);
-                bufferSource.endBatch(FLAT_DEBUG_TYPE);
+                spill(bufferSource, mat, burstShield, look, camPos, partialTick,
+                        com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get(),
+                        fullLen-vfx.start.distanceTo(limit), 0, timeSec, alphaMult);
             }
             poseStack.popPose();
         }
@@ -1320,7 +1327,10 @@ public class SpellEffectRenderer {
             if (BarrierPlane.first(mc.level, player, eyePos, staffTip, partialTick) != null) staffTip = eyePos;
             var shield = BarrierPlane.first(mc.level, player, staffTip, end, partialTick);
             end = advancing(staffTip, shield == null ? end : shield.point(), ageTicks(player, partialTick), BeamTiming.LIGHTNING);
+            com.frieren.magic.client.FrierenShaders.clipLightning(shield, camPos);
             drawJudradjimElectricNetwork(lightningConsumer, mat, camPos, staffTip, end, rand, 255);
+            bufferSource.endBatch(lightningType);
+            lightningConsumer = bufferSource.getBuffer(lightningType);
             poseStack.popPose();
         }
         bufferSource.endBatch(lightningType);
@@ -1362,9 +1372,11 @@ public class SpellEffectRenderer {
                 poseStack.popPose();
                 continue;
             }
-            Vec3 end = advancing(start, clipBlockAndMob(mc.level, start, look, maxRange, caster),
-                    ageTicks(caster, partialTick), BeamTiming.FIRE);
-            double actualLen = start.distanceTo(end);
+            Vec3 limit = clipBlockAndMob(mc.level, start, look, maxRange, caster, false);
+            var hit = BarrierPlane.firstCone(mc.level, caster, start, limit, partialTick, focusRadius, tanHalfAngle);
+            double front = BeamTiming.front(start.distanceTo(limit), ageTicks(caster,partialTick), BeamTiming.FIRE);
+            double actualLen = hit == null ? front : Math.min(front,start.distanceTo(hit.axisPoint()));
+            var plane = hit == null ? null : BarrierPlane.of(hit.owner(), partialTick);
 
             if (!glowPass && com.frieren.magic.ModConfig.VOLLZANBEL_DEBUG_AXES.get()) {
                 drawDebugOriginAxes(consumer, mat, start, camPos);
@@ -1379,7 +1391,13 @@ public class SpellEffectRenderer {
 
             int ignition = (int)(225 * Mth.clamp(1.0 - ageTicks(caster, partialTick) / 5.0, 0.0, 1.0));
             drawFirePlumes(consumer, mat, start, look, right, up, actualLen, focusRadius,
-                    (float)tanHalfAngle, steppedSec, pulseFreq, pulseScale, ignition, 250);
+                    (float)tanHalfAngle, steppedSec, pulseFreq, pulseScale, ignition, 250, plane);
+            if (!glowPass && hit != null && front >= start.distanceTo(hit.axisPoint())) {
+                bufferSource.endBatch(renderType);
+                spill(bufferSource, mat, hit, look, camPos, partialTick, focusRadius+actualLen*tanHalfAngle,
+                        front-actualLen, tanHalfAngle, rawSec, 1);
+                consumer = bufferSource.getBuffer(renderType);
+            }
 
             poseStack.popPose();
         }
@@ -1392,10 +1410,20 @@ public class SpellEffectRenderer {
             float t = fx.ageTicks + partialTick;
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
+            double front = axis.length()*Math.min(1,t/BeamTiming.BURST_TICKS);
+            var hit = BarrierPlane.firstCone(mc.level,null,fx.start,fx.end,partialTick,focusRadius,tanHalfAngle);
+            double len = hit == null ? front : Math.min(front,fx.start.distanceTo(hit.axisPoint()));
+            var plane = hit == null ? null : BarrierPlane.of(hit.owner(),partialTick);
+            float fade = Mth.clamp((fx.durationTicks - t) / 4, 0, 1);
             drawFirePlumes(consumer, poseStack.last().pose(), fx.start, look, right, right.cross(look),
-                    axis.length() * Math.min(1, t / BeamTiming.BURST_TICKS), focusRadius, (float)tanHalfAngle,
-                    t / 20, pulseFreq, pulseScale, (int)(225 * Math.max(0, 1 - t / 5)),
-                    (int)(235 * Mth.clamp((fx.durationTicks - t) / 4, 0, 1)));
+                    len, focusRadius, (float)tanHalfAngle, t / 20, pulseFreq, pulseScale,
+                    (int)(225 * Math.max(0, 1 - t / 5)), (int)(235*fade), plane);
+            if (!glowPass && hit != null && front >= fx.start.distanceTo(hit.axisPoint())) {
+                bufferSource.endBatch(renderType);
+                spill(bufferSource, poseStack.last().pose(), hit, look, camPos, partialTick,
+                        focusRadius+len*tanHalfAngle,front-len,tanHalfAngle,t/20,fade);
+                consumer = bufferSource.getBuffer(renderType);
+            }
             poseStack.popPose();
         }
         bufferSource.endBatch(renderType);
@@ -1501,7 +1529,7 @@ public class SpellEffectRenderer {
                                                Vec3 start, Vec3 look, Vec3 right, Vec3 up,
                                                double totalLen, float focusRadius, float tanHalfAngle,
                                                float steppedSec, float pulseFreq, float pulseScale,
-                                               int ignition, int alpha) {
+                                               int ignition, int alpha, BarrierPlane plane) {
         if (totalLen < .05) return;
         for (int i = 0; i < SpellContours.PLUMES; i++) {
             Vec3 left = start, rightEdge = start;
@@ -1512,6 +1540,10 @@ public class SpellEffectRenderer {
                 Vec3 middle = start.add(look.scale(strip.length())).add(right.scale(strip.x())).add(up.scale(strip.y()));
                 Vec3 offset = right.scale(strip.dx()).add(up.scale(strip.dy()));
                 Vec3 a = middle.subtract(offset), b = middle.add(offset);
+                if (plane != null) {
+                    a = BeamSpill.front(a,plane);
+                    b = BeamSpill.front(b,plane);
+                }
                 if (j > 0) {
                     float prev = (j-1) / (float)SpellContours.STEPS;
                     int band = i < 3 ? 240 : 110;
@@ -2070,7 +2102,7 @@ public class SpellEffectRenderer {
                 drawRibbonSegment3D(consumer, mat, base, tip, .05f * fade, 250, 229, 255, alpha);
             }
         } else {
-            if (progress * vfx.durationTicks < BeamTiming.BURST_TICKS) return;
+            if (progress * vfx.durationTicks < BeamTiming.BURST_TICKS || vfx.lightningContact(1) != null) return;
             progress = (progress * vfx.durationTicks - BeamTiming.BURST_TICKS) / Math.max(1, vfx.durationTicks - BeamTiming.BURST_TICKS);
         }
         // Expanding electric impact rings at target
@@ -2626,6 +2658,11 @@ public class SpellEffectRenderer {
     }
 
     private static Vec3 clipBlockAndMob(net.minecraft.world.level.Level level, Vec3 start, Vec3 look, double range, net.minecraft.world.entity.LivingEntity owner) {
+        return clipBlockAndMob(level,start,look,range,owner,true);
+    }
+
+    private static Vec3 clipBlockAndMob(net.minecraft.world.level.Level level, Vec3 start, Vec3 look,
+            double range, net.minecraft.world.entity.LivingEntity owner, boolean clipShield) {
         Vec3 reach = start.add(look.scale(range));
         BlockHitResult hit = level.clip(new ClipContext(start, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
         Vec3 end = (hit.getType() != HitResult.Type.MISS) ? hit.getLocation() : reach;
@@ -2643,8 +2680,11 @@ public class SpellEffectRenderer {
                 }
             }
         }
-        var shield = BarrierPlane.first(level, owner, start, end, 1);
-        return shield == null ? end : shield.point();
+        if (!clipShield) return end;
+        var shield = BarrierPlane.firstCone(level, owner, start, end, 1,
+                com.frieren.magic.ModConfig.VOLLZANBEL_FOCUS_RADIUS.get(),
+                Math.tan(Math.toRadians(com.frieren.magic.ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get())));
+        return shield == null ? end : shield.axisPoint();
     }
 
     private static void drawFlatTrumpet3DOutward(VertexConsumer consumer, Matrix4f mat,
@@ -2966,95 +3006,18 @@ public class SpellEffectRenderer {
         consumer.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setColor(r, g, b, alpha).setUv(u3, v3).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
     }
 
-    private static void drawInkIntake(VertexConsumer out, Matrix4f mat, Vec3 seal, Vec3 look,
-                                      float age, float charge, Vec3 camera) {
-        Vec3 right = look.cross(Math.abs(look.y) > .95 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize();
-        Vec3 up = right.cross(look);
-        double radius = com.frieren.magic.ModConfig.largeBell() * (.72 + .28 * charge);
-        for (int i = 0; i < 10; i++) {
-            double a = i * 2.39996 + .09 * Math.sin(age * 2 + i);
-            Vec3 radial = right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
-            Vec3 tangent = look.cross(radial);
-            double distance = radius * (.62 + .18 * Math.sin(2.4 * age + i));
-            Vec3 anchor = seal.add(radial.scale(radius * (.71 + .26 * Math.cos(i * 3.6))));
-            Vec3 lastA = anchor, lastB = anchor;
-            for (int j = 0; j <= 18; j++) {
-                double u = j / 18.0;
-                double wave = 11 * u + age * 8 + i;
-                Vec3 pos = anchor.subtract(look.scale(.12 + u * distance))
-                        .add(radial.scale(radius * u * (.13 * Math.sin(wave) + .035 * Math.sin(wave * 2.7))))
-                        .add(tangent.scale(.36 * u * Math.cos(wave * .46)));
-                double width = radius * (.023 + .018 * Math.sin(wave * 1.65)) * (1 - u);
-                Vec3 side = look.cross(camera.subtract(pos));
-                side = (side.lengthSqr() < 1e-5 ? tangent : side.normalize()).scale(width);
-                Vec3 l = pos.subtract(side), r = pos.add(side);
-                if (j > 0) {
-                    int alpha = (int)(240 * charge * (1 - u*u));
-                    addQuad(out,mat,lastA,l,r,lastB,9,5,29,alpha);
-                    if (i % 3 == 0) addQuad(out,mat,lastA,l,l.subtract(side.scale(.55)),
-                            lastA.subtract(side.scale(.55)),172,181,255,alpha);
-                }
-                lastA = l;
-                lastB = r;
-            }
-        }
+    private static boolean lowSpill() {
+        return "LOW".equalsIgnoreCase(com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_QUALITY.get());
     }
 
-    private static void drawShieldSpill(VertexConsumer out, Matrix4f mat, Vec3 hit, Vec3 normal, float age, Vec3 camera) {
-        drawShieldSpill(out, mat, hit, normal, age, camera, 1);
-    }
-
-    private static void drawShieldSpill(VertexConsumer out, Matrix4f mat, Vec3 hit, Vec3 normal, float age, Vec3 camera, float fade) {
-        Vec3 right = normal.cross(Math.abs(normal.y) > .95 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize();
-        Vec3 up = right.cross(normal);
-        float radius = Math.min(1.82f, com.frieren.magic.ModConfig.largeBell());
-        int count = "LOW".equalsIgnoreCase(com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_QUALITY.get()) ? 8 : 13;
-        for (int i = 0; i < count; i++) {
-            double angle = i * 2.39996 + .18 * Math.sin(age * 2 + i);
-            Vec3 radial = right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
-            double wave = .5 + .5 * Math.sin(age * 6 + i * 7.3 + Math.sin(age * 3.7 + i));
-            Vec3 root = hit.add(normal.scale(.48)).add(radial.scale(Math.min(1.65, radius * .55)));
-            Vec3 tangent = normal.cross(radial).scale(Math.sin(i * 42.7 + age * 2));
-            Vec3 bend = hit.add(normal.scale(.78)).add(radial.scale(radius * (1.18 + .45 * wave))).add(tangent);
-            Vec3 tip = bend.add(normal.scale(.14 + wave * wave * 1.3)).add(radial.scale(.32 + .75 * wave)).add(tangent);
-            float width = (float)(.13 + .24 * wave);
-            // Ink streams fan along the incident face, then peel back towards the caster.
-            // Use one shared cross section per joint so the two chalk edges never separate.
-            Vec3 left = null, rightEdge = null, innerL = null, innerR = null;
-            Vec3 side = normal.cross(radial);
-            for (int j = 0; j <= 12; j++) {
-                float u = j / 12f;
-                Vec3 pos = quadBezier(root, bend, tip, u)
-                        .add(tangent.scale(u * .39 * Math.sin(10 * u - 7 * age + i)));
-                Vec3 dir = bend.subtract(root).lerp(tip.subtract(bend), u);
-                Vec3 next = dir.cross(camera.subtract(pos));
-                if (next.lengthSqr() > 1e-8) side = next.normalize().scale(next.dot(side) < 0 ? -1 : 1);
-                float w = width * (1 - u * u) * (.83f + .17f * Mth.sin(18 * u - age * 10 + i));
-                // Clip both edges to the incident side, also when seen edge-on.
-                double gap = pos.subtract(hit).dot(normal);
-                double lift = .04 + Math.abs(side.dot(normal)) * w - gap;
-                if (lift > 0) pos = pos.add(normal.scale(lift));
-                Vec3 l = pos.subtract(side.scale(w)), r = pos.add(side.scale(w));
-                Vec3 il = pos.subtract(side.scale(.82 * w)), ir = pos.add(side.scale(.82 * w));
-                if (j > 0) {
-                    int alpha = (int)(250 * fade * (1 - u * u * u));
-                    addQuad(out, mat, left, l, il, innerL, 192, 228, 255, alpha);
-                    addQuad(out, mat, innerL, il, ir, innerR, 8, 5, 29, alpha);
-                    addQuad(out, mat, innerR, ir, r, rightEdge, 129, 133, 255, alpha);
-                }
-                left = l;
-                rightEdge = r;
-                innerL = il;
-                innerR = ir;
-            }
-            double phase = (age * 2.7 + .618 * i) % 1;
-            Vec3 drift = normal.scale(.6 + wave).add(radial.scale(.84)).add(tangent.scale(.28));
-            Vec3 drop = tip.add(drift.scale(phase));
-            Vec3 flank = side.scale(width * .32 * (1 - phase));
-            Vec3 longAxis = drift.scale(.13 * (1 - phase));
-            addQuad(out, mat, drop.subtract(longAxis), drop.add(flank), drop.add(longAxis), drop.subtract(flank),
-                    174, 193, 255, (int)(235 * fade * (1 - phase)));
-        }
+    private static void spill(MultiBufferSource.BufferSource buffers, Matrix4f mat,
+                              BarrierPlane.Contact hit, Vec3 axis, Vec3 camera, float partial,
+                              double radius, double remaining, double slope, float age, float fade) {
+        var type = com.frieren.magic.client.FrierenShaders.getZoltraakLargeRenderType();
+        com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(1, axis, null, camera);
+        BeamSpill.impact(buffers.getBuffer(type), mat, BarrierPlane.of(hit.owner(), partial),
+                hit.axisPoint(), axis, radius, remaining, slope, age, fade, camera, lowSpill());
+        buffers.endBatch(type);
     }
 
     private static void drawZoltraakLargeBaseAndImpactSparks(VertexConsumer consumer, Matrix4f mat,
@@ -3711,79 +3674,6 @@ public class SpellEffectRenderer {
         }
     }
 
-    private static void renderCatastraviaHexBarrierPass(VertexConsumer consumer, Minecraft mc,
-                                                        PoseStack poseStack, Vec3 camPos, float partialTick) {
-        if (mc.level == null) return;
-        double maxDistSq = Math.pow(com.frieren.magic.ModConfig.CATASTRAVIA_RENDER_DISTANCE.get(), 2.0);
-        String quality = com.frieren.magic.ModConfig.CATASTRAVIA_QUALITY.get();
-        int rings = "LOW".equalsIgnoreCase(quality) ? 5 : 7;
-        int sectors = "LOW".equalsIgnoreCase(quality) ? 10 : 14;
-
-        for (var pkt : com.frieren.magic.client.ClientAccess.getActiveCatastravia()) {
-            if (!pkt.barrierShattered() && pkt.phase() != 3) continue;
-            float shatterAge = com.frieren.magic.client.ClientAccess.getCatastraviaShatterProgress(pkt.id());
-            if (shatterAge < 0.0f) continue;
-
-            Vec3 fixedPos = com.frieren.magic.client.ClientAccess.getCatastraviaShatterPos(pkt.id());
-            Vec3 target = fixedPos != null ? fixedPos : new Vec3(pkt.tx(), pkt.ty(), pkt.tz());
-            if (target.distanceToSqr(camPos) > maxDistSq) continue;
-
-            float radius = 2.15f;
-
-            poseStack.pushPose();
-            poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
-            Matrix4f mat = poseStack.last().pose();
-            Random rand = new Random(pkt.id() * 9137L + 55L);
-
-            for (int r = 0; r < rings; r++) {
-                double lat0 = Math.PI * (-0.42 + 0.84 * r / rings);
-                double lat1 = Math.PI * (-0.42 + 0.84 * (r + 1) / rings);
-                for (int s = 0; s < sectors; s++) {
-                    double lon0 = 2.0 * Math.PI * s / sectors;
-                    double lon1 = 2.0 * Math.PI * (s + 1) / sectors;
-
-                    Vec3 nCenter = new Vec3(
-                            Math.cos((lat0 + lat1) * 0.5) * Math.cos((lon0 + lon1) * 0.5),
-                            Math.sin((lat0 + lat1) * 0.5),
-                            Math.cos((lat0 + lat1) * 0.5) * Math.sin((lon0 + lon1) * 0.5)
-                    ).normalize();
-
-                    // Física simple de rotura: velocidad radial + gravedad + desvanecimiento
-                    float fragDelay = rand.nextFloat() * 0.25f;
-                    float tFrag = Math.max(0.0f, shatterAge - fragDelay);
-                    double outward = tFrag * (2.5 + rand.nextDouble() * 3.0);
-                    double gravity = -4.2 * tFrag * tFrag;
-                    Vec3 offset = nCenter.scale(outward).add(0.0, gravity, 0.0);
-                    int alpha = Mth.clamp((int) (235 * (1.0f - tFrag * 0.95f)), 0, 255);
-                    if (alpha <= 8) continue;
-
-                    Vec3 p00 = target.add(offset).add(spherePt(lat0, lon0, radius));
-                    Vec3 p10 = target.add(offset).add(spherePt(lat1, lon0, radius));
-                    Vec3 p11 = target.add(offset).add(spherePt(lat1, lon1, radius));
-                    Vec3 p01 = target.add(offset).add(spherePt(lat0, lon1, radius));
-
-                    int nx = Mth.clamp((int) ((nCenter.x * 0.5 + 0.5) * 255.0), 0, 255);
-                    int ny = Mth.clamp((int) ((nCenter.y * 0.5 + 0.5) * 255.0), 0, 255);
-                    int nz = Mth.clamp((int) ((nCenter.z * 0.5 + 0.5) * 255.0), 0, 255);
-
-                    consumer.addVertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).setColor(nx, ny, nz, alpha).setUv(0f, 0f);
-                    consumer.addVertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).setColor(nx, ny, nz, alpha).setUv(0f, 1f);
-                    consumer.addVertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).setColor(nx, ny, nz, alpha).setUv(1f, 1f);
-                    consumer.addVertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).setColor(nx, ny, nz, alpha).setUv(1f, 0f);
-                }
-            }
-            poseStack.popPose();
-        }
-    }
-
-    private static Vec3 spherePt(double lat, double lon, double r) {
-        return new Vec3(
-                Math.cos(lat) * Math.cos(lon) * r,
-                Math.sin(lat) * r,
-                Math.cos(lat) * Math.sin(lon) * r
-        );
-    }
-
     private static void addQuad(VertexConsumer consumer, Matrix4f mat,
                                 Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3,
                                 int r, int g, int b, int alpha) {
@@ -4151,7 +4041,7 @@ public class SpellEffectRenderer {
             switch (vfx.spellId) {
                 case "barrier_hit_catastravia" -> {
                     // Pequeñas partículas/fragmentos de luz amarillos de lanzas rompiéndose
-                    int count = 5;
+                    int count = 2;
                     for (int i = 0; i < count; i++) {
                         double a = rand.nextDouble() * Math.PI * 2.0;
                         double spread = 0.4 + rand.nextDouble() * 0.9;
@@ -4188,15 +4078,7 @@ public class SpellEffectRenderer {
                     // The spill is continuous. Avoid a new shock ring every damage tick.
                 }
                 case "barrier_hit_vollzanbel" -> {
-                    // Fuego infernal carmesí desparramándose por los bordes y desviándose
-                    for (int i = 0; i < 6; i++) {
-                        double a = (Math.PI * 2.0 * i / 6.0) + rand.nextDouble() * 0.5;
-                        Vec3 radDir = right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
-                        Vec3 rim = center.add(radDir.scale(1.75));
-                        Vec3 end = rim.add(radDir.scale(1.5 + progress * 2.4)).add(outDir.scale(0.8 + progress * 1.4));
-                        drawDilutedCurve(consumer, mat, center, rim, end, 0.24f,
-                                255, 42, 58, 255, 190, 200, (int) (225 * timeFade), camPos);
-                    }
+                    // The two fire passes already draw the impact at the local cone radius.
                 }
                 case "barrier_hit_judradjim" -> {
                     // Arcos eléctricos violeta-blanco quebrados desviándose
@@ -4429,6 +4311,14 @@ public class SpellEffectRenderer {
 
         private BarrierPlane.Contact arrival;
         private boolean arrived;
+
+        BarrierPlane.Contact lightningContact(float partial) {
+            if (!arrived) {
+                arrival = BarrierPlane.first(Minecraft.getInstance().level, null, start, end, partial);
+                arrived = ageTicks >= BeamTiming.BURST_TICKS;
+            }
+            return arrival;
+        }
 
         // A closed facet can stop the shot and then fall away. Do not extend
         // the fading burst through its old impact just because the hole is new.

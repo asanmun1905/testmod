@@ -41,6 +41,8 @@ public class DefensiveBarrierSpell implements Spell {
     private static final Map<UUID, Long> CLIENT_HOLES = new ConcurrentHashMap<>();
     private static final Map<LivingEntity, Wear> WEAR = new java.util.WeakHashMap<>();
     private static final class Wear {
+        // Fixed per cast of the shield so repeated hits exploit the same weak spots.
+        final float[] weakness = new float[BarrierPlane.CELLS.size()];
         final float[] stress = new float[BarrierPlane.CELLS.size()];
         long holes;
         long cracks;
@@ -255,30 +257,44 @@ public class DefensiveBarrierSpell implements Spell {
     }
 
     public static void absorb(ServerLevel level, BarrierPlane.Contact hit, String spell, float cost) {
+        absorbWide(level, hit, spell, cost, "zoltraak_large".equals(spell)
+                ? com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get() : 0);
+    }
+
+    public static void absorbWide(ServerLevel level, BarrierPlane.Contact hit, String spell, float cost, double radius) {
         LivingEntity owner = hit.owner();
         if (!BarrierPlane.active(owner)) return;
+        com.frieren.magic.network.ModNetworking.sendSpellVfx(level, "barrier_hit_" + spell,
+                hit.point(), hit.point().subtract(hit.normal()), integrity(owner), 8);
+        if (owner instanceof SpellCasterDummyEntity dummy && dummy.hasPermanentBarrier()) return;
         Wear before = WEAR.get(owner);
         long previousCracks = before == null ? 0 : before.cracks;
         boolean opened = false;
-        if ("zoltraak_large".equals(spell)) {
+        if (radius > 0) {
             // Distribute wear across the footprint, with the rim failing first.
             // Charge the owner only once, regardless of the number of facets.
             var plane = BarrierPlane.of(owner, 1);
-            double radius = com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get();
+            Wear wear = WEAR.computeIfAbsent(owner, key -> new Wear());
             for (var cell : BarrierPlane.CELLS) {
                 if (plane.presence(cell) <= .08f) continue;
                 Vec3 nearest = plane.closestInFootprint(cell, hit.axisPoint(), hit.direction());
                 if (hit.axisPoint().subtract(nearest).cross(hit.direction()).lengthSqr() > radius * radius) continue;
                 double rim = Math.min(1, Math.hypot(cell.x() / 2.52, cell.y() / 2.05));
-                opened |= strain(owner, cell, cost * (float)(.28 + .83 * rim * rim + .15 * cell.loss()));
+                int index = cell.index();
+                if (wear.weakness[index] == 0) {
+                    float roll = level.random.nextFloat();
+                    wear.weakness[index] = roll < .13f ? .63f : .19f * roll;
+                }
+                // The exact centre remains a last support, with weaker neighbours
+                // sometimes opening before the rest of the inner ring.
+                double weak = wear.weakness[index] * (rim < .01 ? .4 : 1);
+                opened |= strain(owner, cell, cost * (float)(.29 + .83 * rim * rim + weak));
             }
         } else {
             opened = strain(owner, hit.cell(), cost);
         }
         Wear after = WEAR.get(owner);
         if (after != null && after.cracks != previousCracks) syncFractures(owner, after.cracks);
-        com.frieren.magic.network.ModNetworking.sendSpellVfx(level, "barrier_hit_" + spell,
-                hit.point(), hit.point().subtract(hit.normal()), integrity(owner), 8);
         if (owner instanceof SpellCasterDummyEntity dummy) {
             dummy.consumeBarrierMana(cost);
         } else if (owner instanceof ServerPlayer player) {
