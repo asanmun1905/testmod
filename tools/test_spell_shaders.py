@@ -133,18 +133,24 @@ print("Barrier film, seam, Single/Rapid core and oblique Large clipping passed")
 # Compare the same cone surface during ignition and sustained casting.
 fire = programs["vollzanbel_hellfire"]
 ctx.disable(gl.BLEND)
-def fire_pass(mode, ignition):
+def fire_pass(mode, ignition, band):
     fire["PassMode"].value = mode
     probe.use()
     probe.clear()
-    draw(fire, [(x,y,0,(x+1)/2,(y+1)/2,ignition,.45,.82,.94)
+    draw(fire, [(x,y,0,(x+1)/2,(y+1)/2,ignition,(240 if band < 3 else 110)/255,(12+21*band)/255,.98)
                 for y in (-1,1) for x in (-1,1)],
          "3f 2f 4f", "Position", "UV0", "Color")
     return probe.read(components=3)
 
-base = fire_pass(0, 0)
-steady = fire_pass(1, 0)
-flash = fire_pass(1, .88)
+def plumes(mode, ignition):
+    return b"".join(fire_pass(mode, ignition, band) for band in range(11))
+
+base = plumes(0, 0)
+steady = plumes(1, 0)
+flash = plumes(1, .88)
+assert sum(b > 2*r and b > 36 for r,b in zip(base[::3],base[2::3])) > 1500
+assert sum(r > 140 and b < 70 for r,b in zip(base[::3],base[2::3])) > 1500
+assert sum(r == 0 for r in base[::3]) > 2000
 assert sum(0 < r < 50 for r in base[::3]) > 300
 assert max(base[::3]) > 120
 assert sum(steady[::3]) > 3 * sum(steady[2::3])

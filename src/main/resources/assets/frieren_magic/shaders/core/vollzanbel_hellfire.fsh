@@ -72,50 +72,36 @@ void main() {
     }
 
     float along = texCoord0.x;
-    float ang = texCoord0.y * 6.2831853;
-    // Coordenadas sin costura alrededor del cono 3D
-    vec2 ringCoord = vec2(cos(ang), sin(ang));
-    vec2 baseUv = vec2(along * 4.4 - steppedTime * 4.6 + ringCoord.y * 0.8, ringCoord.x * 2.3 + ringCoord.y * 1.7 + vertexColor.b * 4.0);
+    float seed = vertexColor.b * 17.0;
+    float across = texCoord0.y * 2.0 - 1.0;
+    float clock = steppedTime * PulseFreq;
+    vec2 uv = vec2(along * 5.2 - clock * 1.65, across * 1.8 + seed);
+    float warp = fbm(uv + vec2(seed, 0.3 * clock));
+    float flow = across + (warp - .5) * .68 + .16 * sin(uv.x * 2.0 + seed);
+    float field = abs(flow) + .27 * smoothstep(.60,1.0,along);
+    float tooth = noise(uv * vec2(5.0, 9.0));
+    float edge = .93 - .19 * tooth + .06 * sin(uv.x * 4.0);
+    if (field > edge) discard;
 
-    vec2 q = vec2(
-        fbm(baseUv + vec2(0.0, steppedTime * 0.45)),
-        fbm(baseUv + vec2(5.2, 1.3 - steppedTime * 0.55))
-    );
-    float warp = fbm(baseUv + 2.35 * q - vec2(steppedTime * 2.6, 0.0));
-
-    // Oleada de pulso viajando del foco hacia fuera (2-3 Hz, con variación orgánica ±25%)
-    float wavePhase = steppedTime * PulseFreq * 6.2831853 + 0.25 * sin(steppedTime * 1.7);
-    float pulseWave = 0.5 + 0.5 * sin(along * 9.5 - wavePhase);
-
-    // Erosión por ruido hacia el extremo: cuerpo continuo de fuego que se abre en lenguas al final
-    float tongueNoise = fbm(vec2(along * 2.2 - steppedTime * 3.2, ringCoord.x * 3.4 + ringCoord.y * 3.4 + vertexColor.b * 3.0));
-    float endDecay = smoothstep(0.48, 1.0, along);
-    float erosionField = warp * 0.68 + tongueNoise * 0.32 + pulseWave * 0.14 - endDecay * 0.72;
-    float startMask = smoothstep(0.0, 0.015, along);
-    if (startMask < 0.5 || erosionField < 0.08) {
-        discard;
-    }
-
-    // La sombra se mantiene entre las lenguas. El brillo sólo aparece
-    // en las crestas y en pequeñas brasas que viajan con el flujo.
-    float heat = warp * 0.68 + tongueNoise * 0.32 + pulseWave * 0.085;
-    float edge = smoothstep(0.52, 0.59, heat);
-    float strand = smoothstep(0.58, 0.61, heat);
-    float fade = smoothstep(0.08, 0.27, erosionField) * vertexColor.a;
-    if (PassMode < 0.5) {
-        bool inner = vertexColor.g > 0.85;
-        vec3 smoke = mix(ShadowColorA, ShadowColorB, edge) * vec3(0.38, 0.08, 0.045);
-        vec3 base = mix(CoreColor, smoke, inner ? 0.08 : 0.64);
-        vec3 red = mix(BodyColorA, BodyColorB, strand) * vec3(0.78, 0.54, 0.18);
-        fragColor = vec4(mix(base, red, inner ? 0.0 : edge), fade) * ColorModulator;
+    float ignition = vertexColor.r * (1.0 - smoothstep(.02,.31,along));
+    float cut = smoothstep(.43,.48,warp + .22 * flow);
+    float flick = smoothstep(.48,.52,warp + .13 * sin(seed + along * 8.0));
+    float rim = smoothstep(edge - .105, edge - .03, field);
+    float veins = smoothstep(.74,.82,tooth) * rim;
+    float dark = vertexColor.g > .85 ? 1.0 : step(.49, fract(seed * .61));
+    float crimson = mix(flick, .09 * flick, dark);
+    float fade = vertexColor.a * (1.0 - smoothstep(.88,1.0,along));
+    if (PassMode < .5) {
+        vec3 violet = mix(ShadowColorA, ShadowColorB, cut) * vec3(.55,.35,.74);
+        vec3 ink = mix(CoreColor, violet, cut * .86);
+        vec3 red = mix(BodyColorA, BodyColorB, cut) * vec3(.94,.28,.59);
+        vec3 flame = mix(ink, red, crimson);
+        flame = mix(flame, BodyColorB * vec3(.85,.45,.68), rim * (.25 + .60 * flick));
+        fragColor = vec4(mix(flame, vec3(1,.82,.39), ignition), fade) * ColorModulator;
     } else {
-        float grain = hash21(floor(baseUv * vec2(37.0, 29.0)));
-        float ember = smoothstep(0.94, 0.995, grain) * smoothstep(0.30, 0.49, heat);
-        float ignition = vertexColor.r * (1.0 - smoothstep(0.015, 0.32, along));
-        vec3 scarlet = mix(BodyColorA, BodyColorB, strand) * vec3(0.55, 0.32, 0.08);
-        vec3 hot = mix(RimColorA, RimColorB, ignition) * vec3(1.0, 0.78, 0.32);
-        vec3 light = scarlet * (strand + 0.17 * edge) + hot * (0.72 * ember + ignition);
-        if (light.r < 0.01) discard;
-        fragColor = vec4(light * fade * clamp(GlowIntensity, 0.0, 1.45), fade) * ColorModulator;
+        vec3 light = BodyColorA * (.085 * crimson + .14 * rim * flick)
+                   + mix(RimColorA, RimColorB, tooth) * (.58 * veins + ignition);
+        if (light.r < .01) discard;
+        fragColor = vec4(light * fade * clamp(GlowIntensity, 0.0, 1.35), fade) * ColorModulator;
     }
 }

@@ -47,8 +47,8 @@ void main() {
     float ndotv = cap || side < 0.001 ? 1.0 : abs(dot(N, transverse)) / side;
     // Projected radius gives the same ink-to-rim ratio at oblique angles.
     float r = sqrt(max(0.0, 1.0 - ndotv * ndotv));
-    vec3 ink = vec3(.005, .003, .011);
-    if (cap || r < .81) {
+    vec3 ink = mix(vec3(.006,.004,.014), vec3(.038,.023,.122), smoothstep(.64,.93,r));
+    if (cap || r < .70) {
         fragColor = vec4(ink, fade) * ColorModulator;
         return;
     }
@@ -59,11 +59,12 @@ void main() {
     float clump = vnoise(uv + vec2(roll * 3.2, roll * 1.4)) - .5;
     float stipple = (dust - .5) * .115 + clump * .089 + roll * .094;
     float edge = r + stipple * (1.0 - smoothstep(.96,.998,r));
-    float fringe = smoothstep(.865, .90, edge);
-    float chalk = smoothstep(.929,.946,edge);
+    float fringe = smoothstep(.738, .875, edge);
+    float chalk = smoothstep(.907,.958,edge);
     float crest = (1.0 - ExpandProgress) * smoothstep(.82,1.0,texCoord0.x);
     vec3 light = mix(vec3(.84,.97,1.0), RimColor,.45) * clamp(GlowIntensity, .65, 1.4);
-    vec3 indigo = vec3(.115,.087,.38) * (.6 + dust);
+    vec3 indigo = vec3(.155,.135,.58) * (.7 + dust * .65);
     vec3 col = mix(ink, mix(indigo, light, chalk + crest * .05), fringe);
+    col += vec3(.14,.16,.28) * smoothstep(.79,.99,r);
     fragColor = vec4(col, fade) * ColorModulator;
 }
