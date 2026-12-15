@@ -39,5 +39,4 @@ run/
 repo/
 !**/src/**/repo/
 
-reference_mods/
-aon_svg/
+reference_mods/*.exe
