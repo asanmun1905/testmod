@@ -26,8 +26,10 @@ class BeamSpillTest {
 
     @Test void sealRootsStayAtTheLip() {
         BeamSpill.seal(out,matrix,Vec3.ZERO,Z,6,1,1,X.scale(10),false);
-        assertEquals(17*12*4, vertices.size());
-        for (int i=0;i<vertices.size();i+=48) {
+        int lip = 96*4;
+        assertEquals(lip + 17*12*4, vertices.size());
+        assertTrue(vertices.get(0).distanceTo(vertices.get(lip-3)) < 1e-5);
+        for (int i=lip;i<vertices.size();i+=48) {
             Vec3 p=vertices.get(i).lerp(vertices.get(i+3),.5);
             assertEquals(5.88,Math.hypot(p.x,p.y),.0001);
         }

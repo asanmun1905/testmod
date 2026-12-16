@@ -91,6 +91,10 @@ void main() {
     float dark = vertexColor.g > .85 ? 1.0 : step(.49, fract(seed * .61));
     float crimson = mix(flick, .09 * flick, dark);
     float fade = vertexColor.a * (1.0 - smoothstep(.88,1.0,along));
+    // Coverage falls continuously toward the ragged flame edge, even
+    // where several sheets overlap. Keep the densest part at the core.
+    float density = 1. - smoothstep(.27, 1., field / edge);
+    fade *= (.16 + .84*density) * (vertexColor.g > .85 ? 1. : .78);
     if (PassMode < .5) {
         vec3 violet = mix(ShadowColorA, ShadowColorB, cut) * vec3(.55,.35,.74);
         vec3 ink = mix(CoreColor, violet, cut * .86);

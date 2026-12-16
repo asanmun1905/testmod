@@ -145,6 +145,9 @@ def fire_pass(mode, ignition, band):
 def plumes(mode, ignition):
     return b"".join(fire_pass(mode, ignition, band) for band in range(11))
 
+fire_pass(0,0,0)
+alpha = probe.read(components=4)[3::4]
+assert sum(20 < a < 160 for a in alpha) > 250 and max(alpha) > 230
 base = plumes(0, 0)
 steady = plumes(1, 0)
 flash = plumes(1, .88)
@@ -198,7 +201,8 @@ cap(3)
 assert max(probe.read(viewport=(32,32,1,1),components=3)) < 12
 assert max(probe.read(viewport=(62,32,2,1),components=3)) > 150
 cap(6)
-assert probe.read(viewport=(32,32,1,1),components=3)[2] > 145
+contact = probe.read(viewport=(32,32,1,1),components=3)
+assert min(contact) > 145 and contact[0] >= contact[1], "contact should be pearl, not cyan"
 print("Large free front and shield contact passed")
 
 if len(sys.argv) > 2:
@@ -245,12 +249,14 @@ for program in (lightning,large):
          "3f 2f 4f", "Position", "UV0", "Color")
     assert not any(probe.read(viewport=(35,0,30,65),components=4))
     assert any(probe.read(viewport=(0,0,30,65),components=4))
-for mode in (10,12,14,16,18):
+for mode in (10,12,14,16,18,20):
     probe.clear()
     draw(large, [(x,y,-.8,mode+(x+1)*.5,(y+1)*.5,.4,.5,1,1)
                  for y in (-1,1) for x in (-1,1)], "3f 2f 4f", "Position", "UV0", "Color")
     pixels=probe.read(viewport=(35,0,20,65),components=4)
     assert max(pixels[3::4])>200
+    if mode in (10,12,14,18,20):
+        assert not any(g > r+4 and b > r+4 for r,g,b in zip(pixels[::4],pixels[1::4],pixels[2::4]))
     if mode==16:
         assert sum(pixels[::4]) > sum(pixels[2::4])
     else:

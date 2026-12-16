@@ -32,6 +32,7 @@ public class ModConfig {
     public static final ModConfigSpec.IntValue VOLLZANBEL_MAX_PARTICLES_PER_PLAYER;
     public static final ModConfigSpec.DoubleValue VOLLZANBEL_PARTICLE_RENDER_DISTANCE;
     public static final ModConfigSpec.BooleanValue VOLLZANBEL_RED_OVERLAY;
+    public static final ModConfigSpec.DoubleValue VOLLZANBEL_FLAME_OPACITY;
     public static final ModConfigSpec.DoubleValue VOLLZANBEL_OVERLAY_OPACITY;
     public static final ModConfigSpec.BooleanValue VOLLZANBEL_DEBUG_AXES;
     public static final ModConfigSpec.BooleanValue VOLLZANBEL_DEBUG_CONE;
@@ -63,6 +64,7 @@ public class ModConfig {
     public static final ModConfigSpec.ConfigValue<String> ZOLTRAAK_LARGE_RING_COLOR;
     public static final ModConfigSpec.ConfigValue<String> ZOLTRAAK_LARGE_RIM_COLOR;
     public static final ModConfigSpec.BooleanValue ZOLTRAAK_LARGE_GROUND_FLASH;
+    public static final ModConfigSpec.BooleanValue LARGE_SIDE_CAMERA;
     public static final ModConfigSpec.BooleanValue ZOLTRAAK_LARGE_SCREEN_SHAKE;
     public static final ModConfigSpec.DoubleValue ZOLTRAAK_LARGE_SHAKE_INTENSITY;
     public static final ModConfigSpec.BooleanValue ZOLTRAAK_LARGE_FOV_KICK;
@@ -217,6 +219,7 @@ public class ModConfig {
                 .defineInRange("particleRenderDistance", 48.0, 12.0, 128.0);
         VOLLZANBEL_RED_OVERLAY = b.comment("Activa el tinte rojo y viñeta oscura en la pantalla del lanzador.")
                 .define("redOverlay", true);
+        VOLLZANBEL_FLAME_OPACITY = b.comment("Opacidad por capa de las llamas y fugas de Vollzanbel.").defineInRange("flameOpacity", .72, 0., 1.);
         VOLLZANBEL_OVERLAY_OPACITY = b.comment("Opacidad del tinte rojo/viñeta en pantalla (0.0 a 1.0).")
                 .defineInRange("overlayOpacity", 0.45, 0.0, 1.0);
         VOLLZANBEL_DEBUG_AXES = b.comment("Dibuja ejes XYZ y punto de origen del efecto Vollzanbel para depuración.")
@@ -275,6 +278,7 @@ public class ModConfig {
                 .define("rimColor", "#e8f6ff");
         ZOLTRAAK_LARGE_GROUND_FLASH = b.comment("Breve destello rojizo en el suelo cerca de la base al disparar Large.")
                 .define("groundFlash", true);
+        LARGE_SIDE_CAMERA = b.comment("Encuadre lateral automático durante Zoltraak Large. F5 cancela el encuadre actual.").define("sideCamera", true);
         ZOLTRAAK_LARGE_SCREEN_SHAKE = b.comment("Activa screen shake al disparar Zoltraak Large.")
                 .define("screenShake", true);
         ZOLTRAAK_LARGE_SHAKE_INTENSITY = b.comment("Intensidad del screen shake de Zoltraak Large.")

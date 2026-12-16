@@ -339,7 +339,7 @@ public class SpellEffectRenderer {
             if (!fx.spellId.startsWith("barrier_hit_") || fx.start.distanceToSqr(point) > 10) continue;
             float age = fx.ageTicks + partialTick;
             if ("barrier_hit_zoltraak_large".equals(fx.spellId)) {
-                pulse = Math.max(pulse, .82f * Math.max(0, 1 - age / 8));
+                // Keep the normal cyan lattice without a spell-wide cyan flash.
                 continue;
             }
             double offset = fx.start.distanceTo(point) - age * .34;
@@ -1391,7 +1391,7 @@ public class SpellEffectRenderer {
 
             int ignition = (int)(225 * Mth.clamp(1.0 - ageTicks(caster, partialTick) / 5.0, 0.0, 1.0));
             drawFirePlumes(consumer, mat, start, look, right, up, actualLen, focusRadius,
-                    (float)tanHalfAngle, steppedSec, pulseFreq, pulseScale, ignition, 250, plane);
+                    (float)tanHalfAngle, steppedSec, pulseFreq, pulseScale, ignition, flameAlpha(1), plane);
             if (!glowPass && hit != null && front >= start.distanceTo(hit.axisPoint())) {
                 bufferSource.endBatch(renderType);
                 spill(bufferSource, mat, hit, look, camPos, partialTick, focusRadius+actualLen*tanHalfAngle,
@@ -1417,7 +1417,7 @@ public class SpellEffectRenderer {
             float fade = Mth.clamp((fx.durationTicks - t) / 4, 0, 1);
             drawFirePlumes(consumer, poseStack.last().pose(), fx.start, look, right, right.cross(look),
                     len, focusRadius, (float)tanHalfAngle, t / 20, pulseFreq, pulseScale,
-                    (int)(225 * Math.max(0, 1 - t / 5)), (int)(235*fade), plane);
+                    (int)(225 * Math.max(0, 1 - t / 5)), flameAlpha(fade), plane);
             if (!glowPass && hit != null && front >= fx.start.distanceTo(hit.axisPoint())) {
                 bufferSource.endBatch(renderType);
                 spill(bufferSource, poseStack.last().pose(), hit, look, camPos, partialTick,
@@ -1525,12 +1525,16 @@ public class SpellEffectRenderer {
         bufferSource.endBatch(FLAT_DEBUG_TYPE);
     }
 
+    private static int flameAlpha(float fade) {
+        return (int)Math.round(255 * fade * com.frieren.magic.ModConfig.VOLLZANBEL_FLAME_OPACITY.get());
+    }
+
     private static void drawFirePlumes(VertexConsumer consumer, Matrix4f mat,
                                                Vec3 start, Vec3 look, Vec3 right, Vec3 up,
                                                double totalLen, float focusRadius, float tanHalfAngle,
                                                float steppedSec, float pulseFreq, float pulseScale,
                                                int ignition, int alpha, BarrierPlane plane) {
-        if (totalLen < .05) return;
+        if (totalLen < .05 || alpha == 0) return;
         // Preserve the width and material at contact. Free tips still taper.
         boolean touching = plane != null &&
                 start.add(look.scale(totalLen)).subtract(plane.center()).dot(plane.normal()) <= .001;
@@ -3019,6 +3023,7 @@ public class SpellEffectRenderer {
                               double radius, double remaining, double slope, float age, float fade) {
         var type = com.frieren.magic.client.FrierenShaders.getZoltraakLargeRenderType();
         com.frieren.magic.client.FrierenShaders.applyZoltraakLargeUniforms(1, axis, null, camera);
+        if (slope > 0) fade = flameAlpha(fade) / 255f;
         BeamSpill.impact(buffers.getBuffer(type), mat, BarrierPlane.of(hit.owner(), partial),
                 hit.axisPoint(), axis, radius, remaining, slope, age, fade, camera, lowSpill());
         buffers.endBatch(type);
@@ -3036,7 +3041,7 @@ public class SpellEffectRenderer {
         int sparkCount = "LOW".equalsIgnoreCase(q) ? 10 : ("MEDIUM".equalsIgnoreCase(q) ? 18 : 26);
 
         float bellR = com.frieren.magic.ModConfig.largeBell();
-        // Short blue jets peel away from the muzzle during the opening pulse.
+        // Short pearl jets peel away from the muzzle during the opening pulse.
         if (timeSec < .42f) {
             float t = timeSec / .42f;
             Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
@@ -3047,7 +3052,7 @@ public class SpellEffectRenderer {
                 Vec3 bend = root.add(radial.scale(.4 + t * 1.6)).add(look.scale(.45));
                 Vec3 tip = bend.add(radial.scale(.6 + t)).subtract(look.scale(t * 2));
                 drawDilutedCurve(consumer, mat, root, bend, tip, .18f,
-                        64, 107, 255, 227, 247, 255, (int)(235 * (1 - t)), camera);
+                        147, 125, 192, 255, 247, 255, (int)(180 * (1 - t)), camera);
             }
         }
 

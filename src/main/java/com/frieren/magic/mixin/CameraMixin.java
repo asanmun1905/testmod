@@ -1,5 +1,9 @@
 package com.frieren.magic.mixin;
 
+import com.frieren.magic.client.CinematicCameraHandler;
+import com.frieren.magic.client.LargeCamera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.client.Camera;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
@@ -40,6 +44,9 @@ public abstract class CameraMixin {
     @Shadow
     public abstract Vec3 getPosition();
 
+    @Shadow
+    protected abstract void setRotation(float yaw, float pitch);
+
     @Inject(method = "setup", at = @At("TAIL"))
     private void frieren$shoulderCamera(BlockGetter level, Entity entity, boolean detached,
                                         boolean thirdPersonReverse, float partialTick, CallbackInfo ci) {
@@ -65,6 +72,36 @@ public abstract class CameraMixin {
             targetPos = basePos.add(shoulderOffset.scale(safeRatio));
         }
 
+        // NeoForge posts ComputeCameraAngles before vanilla resets the position.
+        // Apply the complete shot here, after the normal shoulder camera.
+        Minecraft mc = Minecraft.getInstance();
+        double weight = CinematicCameraHandler.largeWeight(partialTick);
+        boolean manual = CinematicCameraHandler.isSideFarActive();
+        if (entity == mc.player && (weight > 0 || manual)) {
+            Vec3 eye = entity.getEyePosition(partialTick);
+            Vec3 forward = entity.getViewVector(partialTick).normalize();
+            float yaw = entity.getViewYRot(partialTick);
+            var shot = LargeCamera.frame(forward, yaw, com.frieren.magic.ModConfig.largeBell()*1.18,
+                    mc.options.fov().get(), mc.getWindow().getWidth() / (double)Math.max(1,mc.getWindow().getHeight()));
+            Vec3 offset = shot.offset(), focus = shot.focus();
+            if (manual) {
+                double angle = Math.toRadians(yaw);
+                Vec3 far = new Vec3(-44, 6, -8).yRot((float)-angle);
+                offset = far.lerp(offset, weight);
+                focus = forward.scale(22).lerp(focus, weight);
+                weight = 1;
+            }
+            Vec3 path = targetPos.subtract(eye).lerp(offset, weight);
+            BlockHitResult wall = level.clip(new ClipContext(eye, eye.add(path),
+                    ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, entity));
+            double distance = wall.getType() == HitResult.Type.MISS ? path.length()
+                    : Math.max(0, eye.distanceTo(wall.getLocation()) - .35);
+            Vec3 safe = path.normalize().scale(distance);
+            targetPos = eye.add(safe);
+            Vec3 aim = forward.lerp(focus.subtract(safe).normalize(), weight * LargeCamera.clearance(distance));
+            this.setRotation((float)(Mth.atan2(-aim.x, aim.z)*Mth.RAD_TO_DEG),
+                    (float)(-Mth.atan2(aim.y, aim.horizontalDistance())*Mth.RAD_TO_DEG));
+        }
         this.setPosition(targetPos.x, targetPos.y, targetPos.z);
     }
 }

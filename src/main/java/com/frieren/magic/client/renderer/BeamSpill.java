@@ -13,16 +13,41 @@ final class BeamSpill {
                      float age, float opacity, Vec3 camera, boolean low) {
         Vec3 right = axis.cross(Math.abs(axis.y) > .95 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize();
         Vec3 up = right.cross(axis);
+        lip(out,mat,center,axis,radius,age,opacity,low);
         int count = low ? 9 : 17;
         for (int i=0; i<count; i++) {
-            double a = i * 2.399963;
+            double a = i * 2.399963 + .055*Math.sin(age*2.7 + i);
             Vec3 radial = right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
             double wave = .5 + .5*Math.sin(i*37.3 + age*4.3);
             Vec3 root = center.add(radial.scale(radius*.98)).subtract(axis.scale(.07));
-            Vec3 bend = root.add(radial.scale(radius*(.11+.09*wave))).subtract(axis.scale(radius*.08));
-            Vec3 tip = bend.subtract(axis.scale(radius*(.38+.48*wave)))
-                    .add(radial.scale(radius*.045*Math.sin(i*7.)));
-            strip(out,mat,camera,root,bend,tip,radial,radius*(.032+.053*wave),10,age,i,opacity,null);
+            // Preserve a sightline to the caster at the middle of the disc.
+            double clearance = .21 + .79*SpellContours.smooth((Math.abs(Math.sin(a))-.12)/.41);
+            Vec3 bend = root.add(radial.scale(radius*(.06+.13*wave))).subtract(axis.scale(radius*.08));
+            Vec3 tip = bend.subtract(axis.scale(radius*clearance*(.26+.49*wave)))
+                    .add(radial.scale(radius*.13*Math.sin(i*7.+age*3)));
+            strip(out,mat,camera,root,bend,tip,radial,radius*clearance*(.034+.065*wave),10,age,i,opacity,null);
+        }
+    }
+
+    // A continuous lip sits just behind the glyph. The outer marks rotate
+    // independently of the texture, so they read even at grazing angles.
+    static void lip(VertexConsumer out, Matrix4f mat, Vec3 center, Vec3 axis, double radius,
+                    float age, float opacity, boolean low) {
+        Vec3 right = axis.cross(Math.abs(axis.y) > .95 ? new Vec3(1,0,0) : new Vec3(0,1,0)).normalize();
+        Vec3 up = right.cross(axis);
+        Vec3 origin = center.subtract(axis.scale(.082));
+        int segments = low ? 48 : 96;
+        Vec3 last = right;
+        for (int i=1; i<=segments; i++) {
+            double a = 2*Math.PI*i/segments;
+            Vec3 next = right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+            float u = 20 + (i-1f)/segments, v = 20 + (float)i/segments;
+            float phase = age*.08f % 1;
+            vertex(out,mat,origin.add(last.scale(radius*.94)),u,0,phase,opacity);
+            vertex(out,mat,origin.add(next.scale(radius*.94)),v,0,phase,opacity);
+            vertex(out,mat,origin.add(next.scale(radius*1.03)),v,1,phase,opacity);
+            vertex(out,mat,origin.add(last.scale(radius*1.03)),u,1,phase,opacity);
+            last = next;
         }
     }
 
@@ -47,10 +72,13 @@ final class BeamSpill {
             if (edge==null) continue;
             double pulse = .5+.5*Math.sin(6.7*age+i*12.3+Math.sin(3*age+i));
             Vec3 root = edge.add(normal.scale(.09));
-            Vec3 bend = root.add(radial.scale(.4+.47*pulse)).add(normal.scale(.17));
+            Vec3 tangent = normal.cross(radial);
+            double curl = fire ? 0 : .64*Math.sin(i*7.5+age*3.);
+            Vec3 bend = root.add(radial.scale(.4+.47*pulse)).add(normal.scale(.17))
+                    .add(tangent.scale(curl));
             Vec3 tip = bend.add(radial.scale(.7+1.53*pulse)).add(normal.scale(.3+pulse*.9))
-                    .add(normal.cross(radial).scale(.36*Math.sin(i*4.7+age*3)));
-            strip(out,mat,camera,root,bend,tip,normal.cross(radial),.19+.23*pulse,
+                    .add(tangent.scale(1.7*curl+.36*Math.sin(i*4.7+age*3)));
+            strip(out,mat,camera,root,bend,tip,tangent,fire ? .19+.23*pulse : .32+.33*pulse,
                     fire?16:12,age,i,fade,plane);
         }
         if (remaining <= .03) return;
@@ -131,6 +159,11 @@ final class BeamSpill {
             double wave = Math.sin(8*u-6*age+seed)+.39*Math.sin(17*u-9*age+seed*3);
             Vec3 p = root.lerp(bend,u).lerp(bend.lerp(tip,u),u)
                     .add(across.scale(width*wave*u*(mode==10?.43:.23)));
+            if (mode == 10 || mode == 12) {
+                double offset = Math.sin(Math.PI*u) * (.58*Math.sin(10*u-5*age+seed)
+                        + .31*Math.sin(19*u-7*age+seed*3));
+                p = p.add(side.scale(width*offset));
+            }
             double w = width*(1+.14*wave*u)*(1-.98*u*u*u);
             Vec3 span = rootSide.lerp(side, Math.min(1, u*5)).scale(w);
             Vec3 l=p.subtract(span), r=p.add(span);
