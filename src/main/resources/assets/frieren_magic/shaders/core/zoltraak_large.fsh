@@ -38,7 +38,7 @@ void main() {
     }
 
     vec3 N = normalize(viewNormal);
-    // 10 seal lip, 12 impact fan, 14 transmitted ink, 16 transmitted flame.
+    // 10 seal lip, 12 impact fan, 14 transmitted ink, 16 flame, 18 peripheral ink.
     if (texCoord0.x > 9.) {
         float kind = 2.*floor(texCoord0.x*.5);
         float u = texCoord0.x-kind;
@@ -52,7 +52,13 @@ void main() {
         float opacity = (1.-smoothstep(.87,1.04,edge))*(1.-smoothstep(.69,1.,u));
         if (opacity*fade < .035) discard;
         vec3 col;
-        if (kind > 15.) {
+        if (kind == 18.) {
+            // Adjacent strips share one dark body. Limit the highlights to
+            // broken, travelling crests instead of outlining every strip.
+            float crest = smoothstep(.47,.86,smoke+.27*(dust-.5));
+            col = mix(vec3(.006,.003,.022),vec3(.055,.078,.33),crest*edge);
+            col += vec3(.52,.85,1.)*smoothstep(.76,.97,edge)*crest*crest;
+        } else if (kind == 16.) {
             float flame = smoothstep(.29,.64,smoke+.25*y);
             col = mix(vec3(.09,.005,.14),vec3(1.,.04,.012),flame);
             col += vec3(.6,.47,.12)*smoothstep(.68,.92,edge);
@@ -62,7 +68,12 @@ void main() {
             float streak = clamp(edge + .24*(smoke-.5),0.,1.);
             col = mix(vec3(.004,.002,.013),tint,smoothstep(.31,.67,streak));
             col = mix(col,vec3(.9,.98,1.),smoothstep(.63,.82,streak));
-            if (shock) col += vec3(.035,.49,.95)*pow(smoke,3.);
+            if (shock) col += vec3(.09,.85,1.)*(.45 + .95*smoke*smoke);
+            if (kind == 14.) {
+                // Leave gaps between glints when multiple cells give way.
+                float glint = smoothstep(.44,.84,smoke + .32*(dust-.5));
+                col *= vec3(.09,.14,.38) + vec3(.91,.86,.62)*glint;
+            }
         }
         fragColor = vec4(col,opacity*fade)*ColorModulator;
         return;

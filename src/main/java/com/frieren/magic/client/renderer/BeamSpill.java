@@ -76,8 +76,18 @@ final class BeamSpill {
             int seed = x*73+y*37;
             Vec3 flow = axis.add(lateral.scale(slope/Math.max(.01,radius)));
             if (flow.dot(normal)>=-.001) continue;
+            // The broad sheet breaks into short, diverging tongues along the
+            // rim. Only jets through actual holes retain the full visual range.
+            int mode = fire ? 16 : outside ? 18 : 14;
+            if (outside) {
+                double pulse = .5 + .5*Math.sin(seed*1.73 - age*5.2);
+                length = Math.min(length, 1.3 + 2.9*pulse + .7*Math.cos(seed*2.7));
+                Vec3 outward = right.scale(dx).add(up.scale(dy)).normalize();
+                flow = flow.add(outward.scale(.22 + .18*pulse));
+            }
             Vec3 tip = root.add(flow.scale(length));
-            double width = outside ? (low ? .49 : .34) : .226;
+            double width = outside ? (low ? .49 : .34) : .155 + .067 * Math.sin(seed*3.67 + age*4.);
+
             // The incident bell narrows at the shield. Feed the bypass from
             // inside that neck, otherwise the outer ribbons float in mid-air.
             Vec3 eyeSide = flow.cross(camera.subtract(root));
@@ -93,16 +103,15 @@ final class BeamSpill {
                 Vec3 half = lip.scale(width*(.7+.3*u));
                 Vec3 l = p.subtract(half), r = p.add(half);
                 if (j>0) {
-                    int m = fire ? 16 : 14;
-                    vertex(out,mat,lastL,m+(u-.25f)*.38f,0,(seed&255)/255f,fade);
-                    vertex(out,mat,l,m+u*.38f,0,(seed&255)/255f,fade);
-                    vertex(out,mat,r,m+u*.38f,1,(seed&255)/255f,fade);
-                    vertex(out,mat,lastR,m+(u-.25f)*.38f,1,(seed&255)/255f,fade);
+                    vertex(out,mat,lastL,mode+(u-.25f)*.38f,0,(seed&255)/255f,fade);
+                    vertex(out,mat,l,mode+u*.38f,0,(seed&255)/255f,fade);
+                    vertex(out,mat,r,mode+u*.38f,1,(seed&255)/255f,fade);
+                    vertex(out,mat,lastR,mode+(u-.25f)*.38f,1,(seed&255)/255f,fade);
                 }
                 lastL=l;
                 lastR=r;
             }
-            strip(out,mat,camera,root,root.lerp(tip,.5),tip,lip,width,fire?16:14,age,seed,fade,null);
+            strip(out,mat,camera,root,root.lerp(tip,.5),tip,lip,width,mode,age,seed,fade,null);
         }
     }
 

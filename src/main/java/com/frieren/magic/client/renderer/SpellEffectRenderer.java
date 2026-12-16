@@ -1531,12 +1531,16 @@ public class SpellEffectRenderer {
                                                float steppedSec, float pulseFreq, float pulseScale,
                                                int ignition, int alpha, BarrierPlane plane) {
         if (totalLen < .05) return;
+        // Preserve the width and material at contact. Free tips still taper.
+        boolean touching = plane != null &&
+                start.add(look.scale(totalLen)).subtract(plane.center()).dot(plane.normal()) <= .001;
+        float extent = touching ? .72f : 1f;
         for (int i = 0; i < SpellContours.PLUMES; i++) {
             Vec3 left = start, rightEdge = start;
             int seed = 12 + i * 21;
             for (int j = 0; j <= SpellContours.STEPS; j++) {
-                float u = j / (float)SpellContours.STEPS;
-                var strip = SpellContours.flame(i, u, totalLen, focusRadius, tanHalfAngle, steppedSec, pulseFreq, pulseScale);
+                float u = extent * j / SpellContours.STEPS;
+                var strip = SpellContours.flame(i, u, totalLen / extent, focusRadius, tanHalfAngle, steppedSec, pulseFreq, pulseScale);
                 Vec3 middle = start.add(look.scale(strip.length())).add(right.scale(strip.x())).add(up.scale(strip.y()));
                 Vec3 offset = right.scale(strip.dx()).add(up.scale(strip.dy()));
                 Vec3 a = middle.subtract(offset), b = middle.add(offset);
@@ -1545,7 +1549,7 @@ public class SpellEffectRenderer {
                     b = BeamSpill.front(b,plane);
                 }
                 if (j > 0) {
-                    float prev = (j-1) / (float)SpellContours.STEPS;
+                    float prev = extent * (j-1) / SpellContours.STEPS;
                     int band = i < 3 ? 240 : 110;
                     consumer.addVertex(mat, (float)left.x, (float)left.y, (float)left.z).setColor(ignition,band,seed,alpha).setUv(prev,0);
                     consumer.addVertex(mat, (float)a.x, (float)a.y, (float)a.z).setColor(ignition,band,seed,alpha).setUv(u,0);

@@ -51,7 +51,7 @@ void main() {
     float r = abs(texCoord0.y - 0.5) * 2.0;
 
     // ── End-cap fade ──────────────────────────────────────────────────
-    float endFade = smoothstep(0.0, 0.01, texCoord0.x) * smoothstep(1.0, 0.99, texCoord0.x);
+    float endFade = smoothstep(0.0, 0.01, texCoord0.x) * (1.0 - smoothstep(0.99, 1.0, texCoord0.x));
 
     // ── Jagged bolt displacement ──────────────────────────────────────
     // High-frequency noise offsets the bolt centre so the edges are erratic
@@ -77,7 +77,7 @@ void main() {
 
     // ── Core – THICK blinding white ───────────────────────────────────
     // Core takes up ~40% of width (rJag < 0.20 is solid, smooth up to 0.25)
-    float core = smoothstep(0.25, 0.08, rJag + crackle * 0.04);
+    float core = (1.0 - smoothstep(0.08, 0.25, rJag + crackle * 0.04));
 
     // ── Inner violet aura ─────────────────────────────────────────────
     // Bright violet glow around the white core
@@ -108,8 +108,8 @@ void main() {
 
     // Blend based on radial zones
     // core dominates centre, violet mid-range, purple at edges
-    float coreBlend  = smoothstep(0.30, 0.05, rJag);
-    float innerBlend = smoothstep(0.65, 0.15, rJag);
+    float coreBlend  = (1.0 - smoothstep(0.05, 0.30, rJag));
+    float innerBlend = (1.0 - smoothstep(0.15, 0.65, rJag));
 
     vec3 color = purpleCol;
     color = mix(color, violetCol, innerBlend);

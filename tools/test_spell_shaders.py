@@ -245,7 +245,7 @@ for program in (lightning,large):
          "3f 2f 4f", "Position", "UV0", "Color")
     assert not any(probe.read(viewport=(35,0,30,65),components=4))
     assert any(probe.read(viewport=(0,0,30,65),components=4))
-for mode in (10,12,14,16):
+for mode in (10,12,14,16,18):
     probe.clear()
     draw(large, [(x,y,-.8,mode+(x+1)*.5,(y+1)*.5,.4,.5,1,1)
                  for y in (-1,1) for x in (-1,1)], "3f 2f 4f", "Position", "UV0", "Color")
@@ -255,6 +255,9 @@ for mode in (10,12,14,16):
         assert sum(pixels[::4]) > sum(pixels[2::4])
     else:
         assert sum(pixels[2::4]) > sum(pixels[::4])
-        assert max(pixels[::4])>195
+        if mode==18:
+            assert sum(pixels[::4])/len(pixels[::4]) < 22, "overbright bypass"
+        else:
+            assert max(pixels[::4])>195
 assert ctx.error=="GL_NO_ERROR"
 print("Lightning plane, seal, impact, transmitted ink and fire passed")
