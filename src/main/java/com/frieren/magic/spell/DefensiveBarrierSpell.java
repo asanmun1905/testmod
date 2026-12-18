@@ -88,6 +88,9 @@ public class DefensiveBarrierSpell implements Spell {
     }
 
     private static boolean strain(LivingEntity e, BarrierPlane.Cell cell, float cost) {
+        // Facets hold while the caster can sustain them. Do not bank past
+        // damage and release it all on the first hit below the threshold.
+        if (integrity(e) > .30f) return false;
         Wear w = WEAR.computeIfAbsent(e, key -> new Wear());
         if ((w.holes & cell.bit()) != 0) return false;
         w.stress[cell.index()] += cost;

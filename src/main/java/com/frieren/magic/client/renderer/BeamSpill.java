@@ -56,91 +56,80 @@ final class BeamSpill {
         boolean fire = slope > 0;
         Vec3 normal = plane.normal();
         Vec3 right = plane.right(), up = plane.up();
-        int count = low ? 10 : 19;
-        // Only emit splashes where the incident footprint meets an intact facet.
-        for (int i=0; i<count; i++) {
-            double a = i*2.399963;
-            Vec3 radial = right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
-            Vec3 edge = null;
-            for (double d=Math.min(2.85, radius+axisPoint.distanceTo(plane.center())); d>=0; d-=.18) {
-                Vec3 p = plane.center().add(radial.scale(d));
-                if (p.subtract(axisPoint).cross(axis).lengthSqr() <= radius*radius && plane.at(p)!=null) {
-                    edge=p;
-                    break;
+        if (fire) {
+            // Flames spread along the incident face, consuming themselves at
+            // the tips. Never start a tongue in a missing facet.
+            int count = low ? 8 : 15;
+            for (int i=0; i<count; i++) {
+                double a = i*2.399963;
+                Vec3 radial = right.scale(Math.cos(a)).add(up.scale(Math.sin(a)));
+                Vec3 edge = null;
+                for (double d=2.8; d>=0; d-=.09) {
+                    Vec3 p = plane.center().add(radial.scale(d));
+                    if (p.subtract(axisPoint).cross(axis).lengthSqr() <= radius*radius && plane.at(p)!=null) {
+                        edge=p;
+                        break;
+                    }
                 }
+                if (edge==null) continue;
+                Vec3 root = edge.add(normal.scale(.085));
+                Vec3 tangent = normal.cross(radial);
+                double reach = Math.min(1.95,.58+radius*.51) * (.90+.19*Math.sin(i*17.));
+                Vec3 bend = root.add(radial.scale(.56*reach)).add(normal.scale(.12));
+                Vec3 tip = root.add(radial.scale(reach)).add(0,.27,0)
+                        .add(tangent.scale(.16*Math.sin(i*2.1))).add(normal.scale(.14));
+                strip(out,mat,camera,root,bend,tip,tangent,Math.min(.5,.12+radius*.22),
+                        16,age,i*37,fade,plane);
             }
-            if (edge==null) continue;
-            double pulse = .5+.5*Math.sin(6.7*age+i*12.3+Math.sin(3*age+i));
-            Vec3 root = edge.add(normal.scale(.09));
-            Vec3 tangent = normal.cross(radial);
-            double curl = fire ? 0 : .64*Math.sin(i*7.5+age*3.);
-            Vec3 bend = root.add(radial.scale(.4+.47*pulse)).add(normal.scale(.17))
-                    .add(tangent.scale(curl));
-            Vec3 tip = bend.add(radial.scale(.7+1.53*pulse)).add(normal.scale(.3+pulse*.9))
-                    .add(tangent.scale(1.7*curl+.36*Math.sin(i*4.7+age*3)));
-            strip(out,mat,camera,root,bend,tip,tangent,fire ? .19+.23*pulse : .32+.33*pulse,
-                    fire?16:12,age,i,fade,plane);
         }
         if (remaining <= .03) return;
-        // Sample the real honeycomb, including the empty outer columns. Each
-        // stream starts inside its own aperture and travels behind the shield.
-        double step = BarrierPlane.RADIUS*1.5;
-        int columns = Math.min(20,(int)Math.ceil(radius/step/Math.max(.32,-axis.dot(normal)))+1);
-        int rows = Math.min(18,(int)Math.ceil(radius/BarrierPlane.HEIGHT/Math.max(.32,-axis.dot(normal)))+1);
-        Vec3 offset = axisPoint.subtract(plane.center());
-        int cx = (int)Math.round(offset.dot(right)/step);
-        int cy = (int)Math.round(offset.dot(up)/BarrierPlane.HEIGHT);
-        for (int x=cx-columns; x<=cx+columns; x++) for (int y=cy-rows; y<=cy+rows; y++) {
-            double dx = step*x, dy = BarrierPlane.HEIGHT*(y+.5*(x&1));
-            boolean outside = Math.hypot(dx/2.52,dy/2.05)>1;
-            if (outside && low && ((x+y)&1)!=0) continue;
-            Vec3 root = plane.center().add(right.scale(dx)).add(up.scale(dy));
-            Vec3 delta = root.subtract(axisPoint);
-            double forward = delta.dot(axis);
-            Vec3 lateral = delta.subtract(axis.scale(forward));
-            if (lateral.lengthSqr()>radius*radius || (!outside && plane.at(root)!=null)) continue;
-            double length = remaining-forward;
-            if (length<=.03) continue;
-            int seed = x*73+y*37;
-            Vec3 flow = axis.add(lateral.scale(slope/Math.max(.01,radius)));
-            if (flow.dot(normal)>=-.001) continue;
-            // The broad sheet breaks into short, diverging tongues along the
-            // rim. Only jets through actual holes retain the full visual range.
-            int mode = fire ? 16 : outside ? 18 : 14;
-            if (outside) {
-                double pulse = .5 + .5*Math.sin(seed*1.73 - age*5.2);
-                length = Math.min(length, 1.3 + 2.9*pulse + .7*Math.cos(seed*2.7));
-                Vec3 outward = right.scale(dx).add(up.scale(dy)).normalize();
-                flow = flow.add(outward.scale(.22 + .18*pulse));
+        // A free edge is a boundary between one live hex and empty space.
+        // Sample six neighbours in the hex basis, never the entire beam disc.
+        for (var cell : BarrierPlane.CELLS) {
+            Vec3 center = plane.center().add(right.scale(cell.x())).add(up.scale(cell.y()));
+            if (plane.presence(cell)<=.08f) {
+                jet(out,mat,plane,axisPoint,axis,center,right,radius,remaining,fire,
+                        age,cell.index()*71,fade,camera,true);
+                continue;
             }
-            Vec3 tip = root.add(flow.scale(length));
-            double width = outside ? (low ? .49 : .34) : .155 + .067 * Math.sin(seed*3.67 + age*4.);
-
-            // The incident bell narrows at the shield. Feed the bypass from
-            // inside that neck, otherwise the outer ribbons float in mid-air.
-            Vec3 eyeSide = flow.cross(camera.subtract(root));
-            Vec3 lip = eyeSide.subtract(normal.scale(eyeSide.dot(normal)));
-            lip = lip.lengthSqr()<1.e-8 ? right : lip.normalize();
-            double feed = Math.min(fire ? 1.45 : 2.15, radius*.77);
-            Vec3 base = front(axisPoint.subtract(axis.scale(feed)).add(lateral.scale(.38)),plane);
-            Vec3 elbow = root.subtract(flow.scale(.43*feed));
-            Vec3 lastL = base, lastR = base;
-            for (int j=0; j<=4; j++) {
-                float u = j*.25f;
-                Vec3 p = base.lerp(elbow,u).lerp(elbow.lerp(root,u),u);
-                Vec3 half = lip.scale(width*(.7+.3*u));
-                Vec3 l = p.subtract(half), r = p.add(half);
-                if (j>0) {
-                    vertex(out,mat,lastL,mode+(u-.25f)*.38f,0,(seed&255)/255f,fade);
-                    vertex(out,mat,l,mode+u*.38f,0,(seed&255)/255f,fade);
-                    vertex(out,mat,r,mode+u*.38f,1,(seed&255)/255f,fade);
-                    vertex(out,mat,lastR,mode+(u-.25f)*.38f,1,(seed&255)/255f,fade);
-                }
-                lastL=l;
-                lastR=r;
+            if (center.subtract(axisPoint).cross(axis).length() > radius+BarrierPlane.RADIUS) continue;
+            for (int k=0;k<6;k++) {
+                double angle = (k+.5)*Math.PI/3;
+                Vec3 outward = right.scale(Math.cos(angle)).add(up.scale(Math.sin(angle)));
+                Vec3 neighbour = center.add(outward.scale(BarrierPlane.HEIGHT));
+                if (plane.at(neighbour)!=null) continue;
+                // Broken cells already have a single jet through their centre.
+                if (plane.broken()!=0 && BarrierPlane.CELLS.stream().anyMatch(c ->
+                        (plane.broken() & c.bit())!=0 && c.contains(cell.x()+Math.cos(angle)*BarrierPlane.HEIGHT,
+                                cell.y()+Math.sin(angle)*BarrierPlane.HEIGHT))) continue;
+                int seed = cell.index()*73+k*37;
+                if (Math.floorMod(seed, low ? 5 : 3)!=0) continue;
+                Vec3 rim = center.add(outward.scale(BarrierPlane.HEIGHT*.5));
+                if (rim.subtract(axisPoint).cross(axis).lengthSqr()>radius*radius) continue;
+                Vec3 root = rim.add(outward.scale(.09));
+                jet(out,mat,plane,axisPoint,axis,root,normal.cross(outward),radius,remaining,
+                        fire,age,seed,fade,camera,false);
             }
-            strip(out,mat,camera,root,root.lerp(tip,.5),tip,lip,width,mode,age,seed,fade,null);
         }
+    }
+
+    private static void jet(VertexConsumer out, Matrix4f mat, BarrierPlane plane, Vec3 axisPoint,
+                            Vec3 axis, Vec3 root, Vec3 lip, double radius, double remaining,
+                            boolean fire, float age, int seed, float fade, Vec3 camera, boolean hole) {
+        Vec3 delta = root.subtract(axisPoint);
+        if (delta.cross(axis).lengthSqr()>radius*radius || plane.at(root)!=null) return;
+        double length = remaining-delta.dot(axis);
+        double variant = .5+.5*Math.sin(seed*13.47);
+        if (fire) length = Math.min(length, .66+variant*.82);
+        else if (!hole) length = Math.min(length, 2.4+variant*3.1);
+        if (length<=.03) return;
+        double width = hole ? .16 : .16+.06*variant;
+        // At concave corners the neighbouring intact edge can be very close.
+        while (width>.035 && (plane.at(root.add(lip.scale(width)))!=null
+                || plane.at(root.subtract(lip.scale(width)))!=null)) width *= .7;
+        Vec3 tip = root.add(axis.scale(length));
+        // The fluid moves along the incident direction. Only its surface ripples.
+        strip(out,mat,camera,root,root.lerp(tip,.5),tip,lip,width,fire?16:14,age,seed,fade,null);
     }
 
     private static void strip(VertexConsumer out, Matrix4f mat, Vec3 eye, Vec3 root, Vec3 bend, Vec3 tip,
@@ -152,19 +141,19 @@ final class BeamSpill {
         Vec3 rootSide = side;
         if (mode>=14 && clip==null) rootSide = side.dot(across)<0 ? across.scale(-1) : across;
         Vec3 previousL = root, previousR = root;
-        int steps = mode>=14 && clip==null ? 5 : 12;
+        int steps = mode>=14 && clip==null ? 9 : 12;
         float phase = (seed & 255)/255f;
         for (int i=0; i<=steps; i++) {
             float u = (float)i/steps;
             double wave = Math.sin(8*u-6*age+seed)+.39*Math.sin(17*u-9*age+seed*3);
             Vec3 p = root.lerp(bend,u).lerp(bend.lerp(tip,u),u)
-                    .add(across.scale(width*wave*u*(mode==10?.43:.23)));
-            if (mode == 10 || mode == 12) {
+                    .add(across.scale(width*wave*u*(mode==10?.43:mode==14?.07:.19)));
+            if (mode == 10) {
                 double offset = Math.sin(Math.PI*u) * (.58*Math.sin(10*u-5*age+seed)
                         + .31*Math.sin(19*u-7*age+seed*3));
                 p = p.add(side.scale(width*offset));
             }
-            double w = width*(1+.14*wave*u)*(1-.98*u*u*u);
+            double w = width*(1+.14*wave*u)*(mode==16 ? 1-.97*u : 1-.98*u*u*u);
             Vec3 span = rootSide.lerp(side, Math.min(1, u*5)).scale(w);
             Vec3 l=p.subtract(span), r=p.add(span);
             if (clip!=null) {
@@ -172,9 +161,8 @@ final class BeamSpill {
                 r=front(r,clip);
             }
             if (i>0) {
-                float origin = mode>=14 && clip==null ? .38f : 0f;
-                float prev = mode+origin+(1-origin)*(i-1f)/steps;
-                float next = mode+origin+(1-origin)*u;
+                float prev = mode+(i-1f)/steps;
+                float next = mode+u;
                 vertex(out,mat,previousL,prev,0,phase,fade);
                 vertex(out,mat,l,next,0,phase,fade);
                 vertex(out,mat,r,next,1,phase,fade);

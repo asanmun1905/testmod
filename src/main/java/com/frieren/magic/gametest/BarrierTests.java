@@ -31,13 +31,18 @@ public class BarrierTests {
         var point = plane.center();
         var center = plane.at(point);
         var contact = new BarrierPlane.Contact(shield, point, plane.normal(), point, center, plane.normal().scale(-1));
+        for (int i = 0; i < 40; i++)
+            DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_large", 2);
+        h.assertTrue(shield.holes() == 0, "High mana shield opened under sustained fire");
+        shield.consumeBarrierMana(3300);
+        float reserve = shield.getBarrierIntegrity();
         for (int i = 0; i < 12; i++)
             com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_large", 2);
         h.assertTrue(shield.holes() != 0 && (shield.holes() & center.bit()) == 0, "Rim must give way first");
         for (int i = 0; i < 22; i++)
             com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_large", 2);
         h.assertTrue(BarrierPlane.of(shield, 1).at(point) == null, "Center did not open");
-        h.assertTrue(shield.getBarrierIntegrity() > .97f, "Charged once per cell");
+        h.assertTrue(Math.abs(reserve - shield.getBarrierIntegrity() - 68f/4500) < .0001, "Charged once per cell");
         h.succeed();
     }
 
@@ -75,6 +80,7 @@ public class BarrierTests {
         } finally {
             ZoltraakSpell.setVariantOverride(caster.getUUID(), "auto");
         }
+        shield.consumeBarrierMana(3400);
         h.runAfterDelay(2, () -> DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_single", 18));
         h.runAfterDelay(BeamTiming.BURST_TICKS + 2, () -> {
             h.assertTrue(target.getHealth() < health, "Burst stayed clipped to a facet that had already opened");
@@ -92,6 +98,7 @@ public class BarrierTests {
         Vec3 end = shield.getEyePosition();
         var contact = BarrierPlane.firstCone(h.getLevel(), null, start, end, 1, .15, .25);
         h.assertTrue(contact != null && contact.owner() == shield, "Cone missed shield");
+        shield.consumeBarrierMana(3400);
         DefensiveBarrierSpell.absorb(h.getLevel(), contact, "zoltraak_single", 18);
         h.assertTrue(BarrierPlane.firstCone(h.getLevel(), null, start, end, 1, .05, .03) == null,
                 "Narrow cone should fit through the gap");
@@ -162,7 +169,7 @@ public class BarrierTests {
             h.assertTrue(full.intersect(b,a) == null, "Blocked outgoing shot");
             if (depleted.intersect(a,b) == null) gaps++;
         }
-        h.assertTrue(gaps > 0 && gaps < BarrierPlane.CELLS.size(), "Integrity ignored");
+        h.assertTrue(gaps == 0, "Unhit cells vanished at low mana");
         h.assertTrue(full.intersect(n.add(x.scale(3)), x.scale(3).subtract(n)) == null, "Invisible rim");
         h.assertTrue(full.intersect(x,x.scale(-1)) == null, "Parallel shot");
         var center = full.at(Vec3.ZERO);
@@ -211,6 +218,7 @@ public class BarrierTests {
             h.assertTrue(bolt.isRemoved() && bolt.position().distanceTo(point) < .001, "Fast bolt crossed shield");
         }
         h.assertTrue(shield.getBarrierIntegrity() < 1, "No mana spent");
+        shield.consumeBarrierMana(3400);
         var centerHit = BarrierPlane.first(h.getLevel(), caster, eye, shield.getEyePosition(), 1);
         com.frieren.magic.spell.DefensiveBarrierSpell.absorb(h.getLevel(), centerHit, "zoltraak_single", 10);
         h.assertTrue(BarrierPlane.of(shield, 1).at(point) != null, "Facet broke prematurely");

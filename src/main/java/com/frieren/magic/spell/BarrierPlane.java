@@ -33,10 +33,11 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
     public static final float HEIGHT = (float) Math.sqrt(3) * RADIUS;
     public static final List<Cell> CELLS = cells();
 
-    public record Cell(float x, float y, int index, float loss) {
+    public record Cell(float x, float y, int index) {
         public long bit() { return 1L << index; }
         public float presence(float integrity) {
-            return Math.clamp((integrity - loss) / .12f, 0f, 1f);
+            // Low reserves dim the lattice. Only a local hit or depletion opens it.
+            return integrity <= 0 ? 0 : .72f + .28f * Math.clamp(integrity / .3f, 0f, 1f);
         }
 
         public boolean contains(double u, double v) {
@@ -53,8 +54,7 @@ public record BarrierPlane(Vec3 center, Vec3 normal, Vec3 right, Vec3 up, float 
                 float y = HEIGHT * (r + (c & 1) * .5f);
                 double distance = Math.hypot(x / 2.52, y / 2.05);
                 if (distance > 1) continue;
-                float noise = ((c * 73856093 ^ r * 19349663) & 255) / 255f;
-                result.add(new Cell(x, y, result.size(), (float) (distance * distance * (.35 + .5 * noise))));
+                result.add(new Cell(x, y, result.size()));
             }
         }
         if (result.size() > Long.SIZE) throw new IllegalStateException("Exceeded shield mask");

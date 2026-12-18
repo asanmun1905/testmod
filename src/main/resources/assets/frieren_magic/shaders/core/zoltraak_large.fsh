@@ -38,7 +38,7 @@ void main() {
     }
 
     vec3 N = normalize(viewNormal);
-    // 10 seal lip, 12 impact fan, 14 transmitted ink, 16 flame, 18 peripheral ink, 20 seal lip.
+    // 10 seal filaments, 14 transmitted ink, 16 flame, 20 seal lip.
     if (texCoord0.x > 9.) {
         float kind = 2.*floor(texCoord0.x*.5);
         float u = texCoord0.x-kind;
@@ -65,35 +65,34 @@ void main() {
         float edge = y + .24*(smoke-.5)+.19*(dust-.5);
         float opacity = (1.-smoothstep(.87,1.04,edge))*(1.-smoothstep(.69,1.,u));
         vec3 col;
-        if (kind == 18.) {
-            // Adjacent strips share one dark body. Limit the highlights to
-            // broken, travelling crests instead of outlining every strip.
-            float crest = smoothstep(.47,.86,smoke+.27*(dust-.5));
-            col = mix(vec3(.006,.003,.022),vec3(.095,.06,.18),crest*edge);
-            col += vec3(.97,.91,1.)*smoothstep(.76,.97,edge)*crest*crest;
+        if (kind == 14.) {
+            // Fixed pigment per stream, animated glints travelling away from the rim.
+            float pigment = fract(seed*1.713);
+            float fleck = smoothstep(.40,.81,smoke + .39*(dust-.5));
+            float lace = smoothstep(.57,.91,edge)*fleck;
+            col = vec3(.005,.003,.012);
+            if (pigment > .24) col += vec3(.12,.08,.42)*(.3+.7*fleck);
+            if (pigment > .56) col = mix(col,vec3(1.,.96,1.),lace);
+            if (pigment > .86) col = mix(col,vec3(1.,.98,1.),.66+.31*fleck);
         } else if (kind == 16.) {
-            opacity *= (1.-smoothstep(.44,.99,y))*(.64+.36*smoke);
-            float flame = smoothstep(.29,.64,smoke+.25*y);
-            col = mix(vec3(.09,.005,.14),vec3(1.,.04,.012),flame);
-            col += vec3(.6,.47,.12)*smoothstep(.68,.92,edge);
+            float heat = smoke+.23*(dust-.5);
+            float burn = smoothstep(.35,.8,u);
+            opacity = (1.-smoothstep(.59,.98,edge)) * (1.-smoothstep(.42,.86,u));
+            opacity *= mix(1.,smoothstep(.52,.77,heat),burn);
+            float spark = smoothstep(.76,.91,heat)*smoothstep(.55,.78,u)*(1.-smoothstep(.87,.99,u));
+            opacity = max(opacity,spark);
+            col = mix(vec3(.24,.006,.09),vec3(1.,.065,.017),smoothstep(.16,.59,heat));
+            col += vec3(.64,.36,.15)*smoothstep(.62,.85,heat);
+            col = mix(col,vec3(1.,.95,.85),spark);
         } else {
-            bool shock = kind > 11. && kind < 13.;
-            vec3 tint = shock ? vec3(.21,.125,.33) : vec3(.17,.105,.48);
             float streak = clamp(edge + .24*(smoke-.5),0.,1.);
-            col = mix(vec3(.004,.002,.013),tint,smoothstep(.31,.67,streak));
+            col = mix(vec3(.004,.002,.013),vec3(.17,.105,.48),smoothstep(.31,.67,streak));
             col = mix(col,vec3(.99,.94,1.),smoothstep(.63,.82,streak));
-            if (shock || kind == 10.) {
-                float curl = vnoise(vec2(v*1.6, y*4.+smoke*3.));
-                float lace = smoothstep(.44,.8,curl+.28*(dust-.5));
-                col *= .37+.63*lace;
-                col += vec3(.95,.89,1.)*lace*smoothstep(.57,.84,edge);
-                opacity *= 1.-smoothstep(.52,.95,u)*smoothstep(.38,.72,curl);
-            }
-            if (kind == 14.) {
-                // Leave gaps between glints when multiple cells give way.
-                float glint = smoothstep(.44,.84,smoke + .32*(dust-.5));
-                col *= vec3(.18,.12,.38) + vec3(.82,.88,.62)*glint;
-            }
+            float curl = vnoise(vec2(v*1.6, y*4.+smoke*3.));
+            float lace = smoothstep(.44,.8,curl+.28*(dust-.5));
+            col *= .37+.63*lace;
+            col += vec3(.95,.89,1.)*lace*smoothstep(.57,.84,edge);
+            opacity *= 1.-smoothstep(.52,.95,u)*smoothstep(.38,.72,curl);
         }
         if (opacity*fade < .035) discard;
         fragColor = vec4(col,opacity*fade)*ColorModulator;
@@ -120,16 +119,6 @@ void main() {
         float edge = radius + .075*(grain-.5) + .088*(cloud-.5);
         vec3 col = mix(ink,vec3(.19,.115,.38),smoothstep(.76,.932,edge));
         col = mix(col,vec3(.98,.95,1.),smoothstep(.907,.981,edge));
-        if (contact) {
-            float a = atan(p.y,p.x+.00001);
-            vec2 dir = p/max(.001,radius);
-            float ray = vnoise(dir*5.7 + .016*clock);
-            float filament = pow(abs(cos(7.*a+1.12*sin(5.*a+radius*4.)+.61*cloud)),18.);
-            filament *= smoothstep(.18,.75,ray)*smoothstep(.06,.21,radius);
-            float strands = filament * (1.-smoothstep(.24,.83+.14*grain,radius));
-            float flash = (1.-smoothstep(.04,.44, radius))*(.86+.38*cloud);
-            col += vec3(.94,.88,1.)*(flash + .85*strands);
-        }
         fragColor = vec4(col,fade)*ColorModulator;
         return;
     }

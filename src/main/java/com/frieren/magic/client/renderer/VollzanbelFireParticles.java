@@ -2,6 +2,7 @@ package com.frieren.magic.client.renderer;
 
 import com.frieren.magic.FrierenMagic;
 import com.frieren.magic.ModConfig;
+import com.frieren.magic.spell.BarrierPlane;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -56,6 +57,7 @@ public class VollzanbelFireParticles {
 
     private static class FireParticle {
         final Kind kind;
+        BarrierPlane shield;
         Vec3 pos;
         Vec3 prevPos;
         Vec3 vel;
@@ -94,7 +96,7 @@ public class VollzanbelFireParticles {
      * Genera partículas de fuego desde el cono y el punto de impacto en cada tick de cliente.
      */
     public static void spawnForCone(UUID playerId, Vec3 start, Vec3 look, Vec3 end,
-                                    boolean hasImpact, Vec3 impactNormal, float pulseWave) {
+                                    boolean hasImpact, Vec3 impactNormal, float pulseWave, BarrierPlane shield) {
         float qScale = getQualityScale();
         int maxPerTick = Math.max(2, Math.round(ModConfig.VOLLZANBEL_MAX_PARTICLES_PER_TICK.get() * qScale));
         int maxPerPlayer = Math.max(20, Math.round(ModConfig.VOLLZANBEL_MAX_PARTICLES_PER_PLAYER.get() * qScale));
@@ -112,6 +114,7 @@ public class VollzanbelFireParticles {
         double coneLen = start.distanceTo(end);
         if (coneLen < 0.65) return;
 
+        int first = list.size();
         int spawned = 0;
         int targetCount = Math.min(maxPerTick, maxPerPlayer - list.size());
 
@@ -169,11 +172,21 @@ public class VollzanbelFireParticles {
                 double ang = RNG.nextDouble() * Math.PI * 2.0;
                 Vec3 splashDir = tang1.scale(Math.cos(ang)).add(tang2.scale(Math.sin(ang)));
                 Vec3 pPos = end.add(n.scale(0.08));
+                if (shield != null) {
+                    var facet = shield.at(end);
+                    if (facet == null) break;
+                    pPos = pPos.add(splashDir.scale(.13));
+                }
                 Vec3 pVel = splashDir.scale(0.22 + RNG.nextDouble() * 0.28).add(n.scale(0.06 + RNG.nextDouble() * 0.08));
                 list.add(new FireParticle(Kind.SPLASH_FLAME, pPos, pVel, 0.18f + RNG.nextFloat() * 0.24f,
-                        5.0f + RNG.nextFloat() * 6.0f, RNG.nextFloat() * 80f, RNG.nextInt(16)));
+                        (shield == null ? 5f : 2f) + RNG.nextFloat() * 4f, RNG.nextFloat() * 80f, RNG.nextInt(16)));
                 spawned++;
             }
+        }
+        if (shield != null) for (int i=list.size()-1; i>=first; i--) {
+            FireParticle p = list.get(i);
+            p.shield = shield;
+            if (shield.intersect(start,p.pos)!=null) list.remove(i);
         }
     }
 
@@ -244,6 +257,7 @@ public class VollzanbelFireParticles {
                         p.pos = next;
                     }
                 }
+                if (p.shield != null && p.shield.intersect(p.prevPos, p.pos) != null) list.remove(i);
             }
         }
     }

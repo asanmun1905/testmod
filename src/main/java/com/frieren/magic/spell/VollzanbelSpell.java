@@ -52,7 +52,7 @@ public class VollzanbelSpell implements Spell {
         Vec3 up = right.cross(look).normalize();
         double handSign = (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) ? 1.0 : -1.0;
 
-        double range = ModConfig.VOLLZANBEL_RANGE.get();
+        double range = ModConfig.fireReach();
         float focusRadius = ModConfig.VOLLZANBEL_FOCUS_RADIUS.get().floatValue();
         double halfAngleRad = Math.toRadians(ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get());
         double tanHalfAngle = Math.tan(halfAngleRad);
@@ -186,7 +186,7 @@ public class VollzanbelSpell implements Spell {
         Vec3 eyePos = player.getEyePosition();
         Vec3 look = player.getLookAngle().normalize();
         Vec3 start = eyePos.add(look.scale(1.8));
-        double range = ModConfig.VOLLZANBEL_RANGE.get();
+        double range = ModConfig.fireReach();
         float coneRadius = ModConfig.VOLLZANBEL_CONE_RADIUS.get().floatValue();
         Vec3 reach = eyePos.add(look.scale(range));
         BlockHitResult hit = level.clip(new ClipContext(eyePos, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));

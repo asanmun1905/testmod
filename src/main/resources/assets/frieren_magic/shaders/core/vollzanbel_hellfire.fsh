@@ -94,17 +94,20 @@ void main() {
     // Coverage falls continuously toward the ragged flame edge, even
     // where several sheets overlap. Keep the densest part at the core.
     float density = 1. - smoothstep(.27, 1., field / edge);
-    fade *= (.16 + .84*density) * (vertexColor.g > .85 ? 1. : .78);
+    fade *= (.23 + .77*density) * (vertexColor.g > .85 ? 1. : .89);
+    if (fade < .045) discard;
+    float hot = smoothstep(.70,.86,tooth) * smoothstep(.42,.64,warp) * smoothstep(.23,.66,field);
     if (PassMode < .5) {
         vec3 violet = mix(ShadowColorA, ShadowColorB, cut) * vec3(.55,.35,.74);
         vec3 ink = mix(CoreColor, violet, cut * .86);
         vec3 red = mix(BodyColorA, BodyColorB, cut) * vec3(.94,.28,.59);
         vec3 flame = mix(ink, red, crimson);
         flame = mix(flame, BodyColorB * vec3(.85,.45,.68), rim * (.25 + .60 * flick));
+        flame = mix(flame, RimColorB, hot);
         fragColor = vec4(mix(flame, vec3(1,.82,.39), ignition), fade) * ColorModulator;
     } else {
         vec3 light = BodyColorA * (.085 * crimson + .14 * rim * flick)
-                   + mix(RimColorA, RimColorB, tooth) * (.58 * veins + ignition);
+                   + mix(RimColorA, RimColorB, tooth) * (.58 * veins + ignition + .14 * hot);
         if (light.r < .01) discard;
         fragColor = vec4(light * fade * clamp(GlowIntensity, 0.0, 1.35), fade) * ColorModulator;
     }

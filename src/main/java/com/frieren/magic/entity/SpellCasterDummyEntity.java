@@ -227,7 +227,7 @@ public class SpellCasterDummyEntity extends PathfinderMob {
                 .add(right.scale((getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1) * (fire ? .34 : .28)))
                 .add(0, -.14, 0);
         double range = large ? ModConfig.ZOLTRAAK_LARGE_RANGE.get()
-                : fire ? ModConfig.VOLLZANBEL_RANGE.get() : ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
+                : fire ? ModConfig.fireReach() : ModConfig.ZOLTRAAK_SINGLE_RANGE.get();
         double focus = fire ? ModConfig.VOLLZANBEL_FOCUS_RADIUS.get() : 0;
         double slope = fire ? Math.tan(Math.toRadians(ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get())) : 0;
         var hit = fire ? com.frieren.magic.spell.BarrierPlane.firstCone(level, this, start,

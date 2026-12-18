@@ -42,7 +42,7 @@ class BeamSpillTest {
             for (var plane : List.of(whole,hole)) {
                 vertices.clear();
                 BeamSpill.impact(out,matrix,plane,Vec3.ZERO,Z.scale(-1),1.1,4,slope,.3f,1,X.scale(10),low);
-                assertFalse(vertices.isEmpty());
+                if (plane==whole && slope==0) assertTrue(vertices.isEmpty(), "No overflow inside a covered footprint");
                 assertEquals(plane==hole,vertices.stream().anyMatch(p -> p.z < -.1));
                 for (Vec3 p : vertices) if (p.z<=0) assertTrue(whole.at(Vec3.ZERO).contains(p.x,p.y));
             }
@@ -52,8 +52,13 @@ class BeamSpillTest {
             for (Vec3 p : vertices) if (p.z==0) assertTrue(p.length()>1.7);
             for (int i=0; i<vertices.size(); i+=4) {
                 if (vertices.get(i).z==0 && vertices.get(i+1).z<0) {
-                    assertEquals(vertices.get(i-3),vertices.get(i));
-                    assertEquals(vertices.get(i-2),vertices.get(i+3));
+                    Vec3 root = vertices.get(i).lerp(vertices.get(i+3),.5);
+                    assertNull(whole.at(root));
+                    assertTrue(root.length()<2.95, "Jet detached from the rim");
+                    if (slope==0) {
+                        Vec3 tip = vertices.get(i+33).lerp(vertices.get(i+34),.5);
+                        assertTrue(tip.subtract(root).cross(Z).length()<.09, "Jet turned away from beam");
+                    }
                 }
             }
         }

@@ -13,6 +13,10 @@ public class ModConfig {
 
     // ─── Vollzanbel: Gameplay ───
     public static final ModConfigSpec.DoubleValue VOLLZANBEL_RANGE;
+    public static final ModConfigSpec.DoubleValue VOLLZANBEL_REACH_SCALE;
+    public static double fireReach() {
+        return Math.min(64., VOLLZANBEL_RANGE.get() * VOLLZANBEL_REACH_SCALE.get());
+    }
     public static final ModConfigSpec.DoubleValue VOLLZANBEL_CONE_RADIUS;
     public static final ModConfigSpec.DoubleValue VOLLZANBEL_FOCUS_RADIUS;
     public static final ModConfigSpec.DoubleValue VOLLZANBEL_CONE_HALF_ANGLE;
@@ -182,6 +186,8 @@ public class ModConfig {
         b.push("gameplay");
         VOLLZANBEL_RANGE = b.comment("Longitud máxima del cono de Vollzanbel en bloques (16.0 por defecto).")
                 .defineInRange("range", 16.0, 4.0, 32.0);
+        VOLLZANBEL_REACH_SCALE = b.comment("Multiplicador del alcance base de Vollzanbel. Máximo efectivo de 64 bloques.")
+                .defineInRange("reachScale", 2., .5, 4.);
         VOLLZANBEL_CONE_RADIUS = b.comment("Radio auxiliar legado (el cono usa focusRadius + coneHalfAngle).")
                 .defineInRange("coneRadius", 3.0, 1.0, 12.0);
         VOLLZANBEL_FOCUS_RADIUS = b.comment("Radio inicial del cono en el foco del círculo mágico (~0.15).")

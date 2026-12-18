@@ -7,6 +7,7 @@ in vec2 UV0;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 uniform float GameTime;
+uniform float ExpandProgress;
 
 out vec4 vertexColor;
 out vec2 texCoord0;
@@ -30,7 +31,17 @@ void main() {
 
     // Stop the near side of an oblique cross-section on the shield, including displacement.
     float behind = UV0.x > 9.0 ? 0.0 : min(dot(ShieldPlane, vec4(displacedPos, 1.0)), 0.0);
-    displacedPos -= behind * ShieldPlane.xyz;
+    float incidence = dot(ShieldPlane.xyz, BeamAxis);
+    if (UV0.x <= 9. && incidence < -.15) {
+        // Extend the far half of the cap too. Project along the incident ray
+        // so an angled cut retains the beam footprint used by BarrierPlane.
+        float distance = dot(ShieldPlane, vec4(displacedPos, 1.));
+        bool endFace = UV0.x > 4.5;
+        bool lastRing = UV0.x == 1. && ExpandProgress >= .999;
+        displacedPos -= ((endFace || lastRing) ? distance : behind) * BeamAxis / incidence;
+    } else {
+        displacedPos -= behind * ShieldPlane.xyz;
+    }
     vec4 mvPos = ModelViewMat * vec4(displacedPos, 1.0);
     gl_Position = ProjMat * mvPos;
     viewPos = mvPos.xyz;

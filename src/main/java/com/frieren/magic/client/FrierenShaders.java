@@ -81,7 +81,8 @@ public class FrierenShaders {
             "frieren_judradjim_lightning", () -> judradjimLightningShader, RenderStateShard.ADDITIVE_TRANSPARENCY);
 
     private static final RenderType VOLLZANBEL_HELLFIRE_RENDER_TYPE = createShaderRenderType(
-            "frieren_vollzanbel_hellfire", () -> vollzanbelHellfireShader, RenderStateShard.TRANSLUCENT_TRANSPARENCY, RenderStateShard.NO_CULL);
+            "frieren_vollzanbel_hellfire", () -> vollzanbelHellfireShader, RenderStateShard.TRANSLUCENT_TRANSPARENCY,
+            RenderStateShard.NO_CULL, true);
 
     private static final RenderType VOLLZANBEL_HELLFIRE_GLOW_RENDER_TYPE = createShaderRenderType(
             "frieren_vollzanbel_hellfire_glow", () -> vollzanbelHellfireShader, RenderStateShard.ADDITIVE_TRANSPARENCY, RenderStateShard.NO_CULL);
@@ -125,6 +126,13 @@ public class FrierenShaders {
     private static RenderType createShaderRenderType(String name, Supplier<ShaderInstance> shaderSupplier,
                                                      RenderStateShard.TransparencyStateShard transparency,
                                                      RenderStateShard.CullStateShard cull) {
+        return createShaderRenderType(name, shaderSupplier, transparency, cull, false);
+    }
+
+    // The fire body occludes the later barrier pass. Its glow only adds colour.
+    private static RenderType createShaderRenderType(String name, Supplier<ShaderInstance> shaderSupplier,
+                                                     RenderStateShard.TransparencyStateShard transparency,
+                                                     RenderStateShard.CullStateShard cull, boolean depthWrite) {
         return RenderType.create(
                 name,
                 DefaultVertexFormat.POSITION_TEX_COLOR,
@@ -136,7 +144,7 @@ public class FrierenShaders {
                         .setShaderState(new RenderStateShard.ShaderStateShard(shaderSupplier))
                         .setTransparencyState(transparency)
                         .setCullState(cull)
-                        .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                        .setWriteMaskState(depthWrite ? RenderStateShard.COLOR_DEPTH_WRITE : RenderStateShard.COLOR_WRITE)
                         .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
                         .createCompositeState(false)
         );
@@ -210,7 +218,7 @@ public class FrierenShaders {
             if (contact == null) clip.set(0f, 0f, 0f, 1f);
             else {
                 var n = contact.normal();
-                clip.set((float)n.x, (float)n.y, (float)n.z, (float)n.dot(camera.subtract(contact.point())) - .15f);
+                clip.set((float)n.x, (float)n.y, (float)n.z, (float)n.dot(camera.subtract(contact.point())) - .025f);
             }
         }
         var axis = zoltraakLargeShader.getUniform("BeamAxis");

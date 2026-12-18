@@ -338,7 +338,7 @@ public class SpellEffectRenderer {
         for (var fx : ACTIVE_EFFECTS) {
             if (!fx.spellId.startsWith("barrier_hit_") || fx.start.distanceToSqr(point) > 10) continue;
             float age = fx.ageTicks + partialTick;
-            if ("barrier_hit_zoltraak_large".equals(fx.spellId)) {
+            if ("barrier_hit_zoltraak_large".equals(fx.spellId) || "barrier_hit_vollzanbel".equals(fx.spellId)) {
                 // Keep the normal cyan lattice without a spell-wide cyan flash.
                 continue;
             }
@@ -395,6 +395,7 @@ public class SpellEffectRenderer {
         TIMELINE.clear();
         LAST_BEAM.clear();
         CLIENT_BLACK_HOLES.clear();
+        voidOpacity = 0;
         VollzanbelFireParticles.clearAll();
         BarrierLevelRenderer.clearEffects();
         com.frieren.magic.client.ClientAccess.clearSpellEffects();
@@ -445,7 +446,7 @@ public class SpellEffectRenderer {
         VollzanbelFireParticles.tick(mc.level);
         var activeCasters = collectActiveCasters(mc.level);
         if (!activeCasters.isEmpty()) {
-            double maxRange = com.frieren.magic.ModConfig.VOLLZANBEL_RANGE.get();
+            double maxRange = com.frieren.magic.ModConfig.fireReach();
             double pulseFreq = com.frieren.magic.ModConfig.VOLLZANBEL_PULSE_FREQUENCY_HZ.get();
             for (CasterEntry entry : activeCasters) {
                 if (!"vollzanbel".equals(entry.spellId())) continue;
@@ -461,14 +462,21 @@ public class SpellEffectRenderer {
                 Vec3 reach = start.add(look.scale(maxRange));
                 BlockHitResult hit = mc.level.clip(new ClipContext(start, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
                 boolean hasBlockHit = hit.getType() != HitResult.Type.MISS;
-                Vec3 end = clipBlockAndMob(mc.level, start, look, maxRange, caster);
+                if (BarrierPlane.first(mc.level, caster, eyePos, start, 1) != null) continue;
+                Vec3 end = clipBlockAndMob(mc.level, start, look, maxRange, caster, false);
+                var contact = BarrierPlane.firstCone(mc.level, caster, start, end, 1,
+                        com.frieren.magic.ModConfig.VOLLZANBEL_FOCUS_RADIUS.get(),
+                        Math.tan(Math.toRadians(com.frieren.magic.ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get())));
+                if (contact != null) end = contact.axisPoint();
                 Vec3 front = advancing(start, end, ageTicks(caster, 0), BeamTiming.FIRE);
                 boolean hasImpact = (hasBlockHit || end.distanceToSqr(reach) > 0.05) && front.distanceToSqr(end) < .001;
                 end = front;
                 Vec3 impactNormal = hasBlockHit && end.distanceToSqr(hit.getLocation()) < .01
                         ? Vec3.atLowerCornerOf(hit.getDirection().getNormal()) : look.scale(-1.0);
                 float pulseWave = (float) (0.5 + 0.5 * Math.sin((caster.tickCount / 20.0) * Math.PI * 2.0 * pulseFreq));
-                VollzanbelFireParticles.spawnForCone(caster.getUUID(), start, look, end, hasImpact, impactNormal, pulseWave);
+                VollzanbelFireParticles.spawnForCone(caster.getUUID(), start, look, end, hasImpact,
+                        contact == null ? impactNormal : contact.normal(), pulseWave,
+                        contact == null ? null : BarrierPlane.of(contact.owner(),1));
             }
         }
     }
@@ -603,6 +611,7 @@ public class SpellEffectRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
         }
+        voidOpacity = 0;
         if (!hasAnyActiveEffects()) {
             return;
         }
@@ -1242,6 +1251,7 @@ public class SpellEffectRenderer {
             poseStack.pushPose();
             poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
             Matrix4f mat = poseStack.last().pose();
+            checkInterior(camPos,start,look,curLen,initialPulse,beamSec,expandProgress < .98f,1,path.shield());
             drawZoltraakLargeTrumpet(zoltraakLargeConsumer, mat, start, curEnd, look,
                     initialPulse, 1.0f, beamSec, expandProgress < 0.98f, path.shield() != null && curLen >= fullLen - .05);
             if (com.frieren.magic.ModConfig.ZOLTRAAK_DEBUG_AXES.get()) {
@@ -1274,6 +1284,7 @@ public class SpellEffectRenderer {
                 float retractFrac = 1.0f - progress;
                 curEnd = vfx.start.add(look.scale(fullLen * Math.max(0.08f, retractFrac)));
                 alphaMult = retractFrac;
+                expandProg = retractFrac;
             } else {
                 float expandT = Mth.clamp(progress * vfx.durationTicks / BeamTiming.BURST_TICKS, 0.0f, 1.0f);
                 expandProg = 1.0f - (1.0f - expandT) * (1.0f - expandT);
@@ -1289,6 +1300,7 @@ public class SpellEffectRenderer {
             if (!"zoltraak_large_retract".equals(vfx.spellId))
                 BeamSpill.seal(zoltraakLargeConsumer, mat, vfx.start, look,
                         com.frieren.magic.ModConfig.largeBell()*1.18, timeSec, alphaMult, camPos, lowSpill());
+            checkInterior(camPos,vfx.start,look,vfx.start.distanceTo(curEnd),1,timeSec,expandProg < .98f,alphaMult,burstShield);
             drawZoltraakLargeTrumpet(zoltraakLargeConsumer, mat, vfx.start, curEnd, look,
                     1.0f, alphaMult, timeSec, expandProg < 0.98f, contact);
             bufferSource.endBatch(zoltraakLargeType);
@@ -1345,7 +1357,7 @@ public class SpellEffectRenderer {
         VertexConsumer consumer = bufferSource.getBuffer(renderType);
 
         float fps = com.frieren.magic.ModConfig.VOLLZANBEL_ANIMATION_FPS.get().floatValue();
-        double maxRange = com.frieren.magic.ModConfig.VOLLZANBEL_RANGE.get();
+        double maxRange = com.frieren.magic.ModConfig.fireReach();
         float focusRadius = com.frieren.magic.ModConfig.VOLLZANBEL_FOCUS_RADIUS.get().floatValue();
         double halfAngleRad = Math.toRadians(com.frieren.magic.ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get());
         double tanHalfAngle = Math.tan(halfAngleRad);
@@ -1438,7 +1450,7 @@ public class SpellEffectRenderer {
         if (mc.level == null) return;
         VertexConsumer consumer = bufferSource.getBuffer(FLAT_DEBUG_TYPE);
 
-        double maxRange = com.frieren.magic.ModConfig.VOLLZANBEL_RANGE.get();
+        double maxRange = com.frieren.magic.ModConfig.fireReach();
         float focusRadius = com.frieren.magic.ModConfig.VOLLZANBEL_FOCUS_RADIUS.get().floatValue();
         double halfAngleRad = Math.toRadians(com.frieren.magic.ModConfig.VOLLZANBEL_CONE_HALF_ANGLE.get());
         double tanHalfAngle = Math.tan(halfAngleRad);
@@ -1526,7 +1538,7 @@ public class SpellEffectRenderer {
     }
 
     private static int flameAlpha(float fade) {
-        return (int)Math.round(255 * fade * com.frieren.magic.ModConfig.VOLLZANBEL_FLAME_OPACITY.get());
+        return (int)Math.round(255 * fade * (1 - Math.pow(1 - com.frieren.magic.ModConfig.VOLLZANBEL_FLAME_OPACITY.get(), 3)));
     }
 
     private static void drawFirePlumes(VertexConsumer consumer, Matrix4f mat,
@@ -1541,7 +1553,7 @@ public class SpellEffectRenderer {
         float extent = touching ? .72f : 1f;
         for (int i = 0; i < SpellContours.PLUMES; i++) {
             Vec3 left = start, rightEdge = start;
-            int seed = 12 + i * 21;
+            int seed = 12 + (i * 21) % 241;
             for (int j = 0; j <= SpellContours.STEPS; j++) {
                 float u = extent * j / SpellContours.STEPS;
                 var strip = SpellContours.flame(i, u, totalLen / extent, focusRadius, tanHalfAngle, steppedSec, pulseFreq, pulseScale);
@@ -1554,7 +1566,7 @@ public class SpellEffectRenderer {
                 }
                 if (j > 0) {
                     float prev = extent * (j-1) / SpellContours.STEPS;
-                    int band = i < 3 ? 240 : 110;
+                    int band = i < 5 ? 240 : 110;
                     consumer.addVertex(mat, (float)left.x, (float)left.y, (float)left.z).setColor(ignition,band,seed,alpha).setUv(prev,0);
                     consumer.addVertex(mat, (float)a.x, (float)a.y, (float)a.z).setColor(ignition,band,seed,alpha).setUv(u,0);
                     consumer.addVertex(mat, (float)b.x, (float)b.y, (float)b.z).setColor(ignition,band,seed,alpha).setUv(u,1);
@@ -2502,6 +2514,28 @@ public class SpellEffectRenderer {
     // =========================================================================
     // 1C. ZOLTRAAK LARGE (Perfil ondulante vivo + aros viajando + chispas)
     // =========================================================================
+    private static float voidOpacity;
+
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
+    public static void coverVoid(net.neoforged.neoforge.client.event.RenderGuiEvent.Pre event) {
+        if (voidOpacity <= 0 || Minecraft.getInstance().level == null) return;
+        var gui = event.getGuiGraphics();
+        gui.fill(0, 0, gui.guiWidth(), gui.guiHeight(), Math.round(voidOpacity * 255) << 24);
+    }
+
+    private static void checkInterior(Vec3 camera, Vec3 start, Vec3 axis, double length,
+                                      float scale, float seconds, boolean expanding, float alpha,
+                                      BarrierPlane.Contact hit) {
+        Vec3 offset = camera.subtract(start);
+        double d = offset.dot(axis);
+        if (d < 0 || d > length || length < .25 || (hit != null && !hit.inFront(camera))) return;
+        double radius = computeZoltraakLargeRadius(d, length, com.frieren.magic.ModConfig.largeBell()*scale, seconds, expanding);
+        if (hit != null && length >= start.distanceTo(hit.axisPoint()) - .05)
+            radius = SpellContours.contact(radius, length-d, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get());
+        double clearance = hit == null ? Double.POSITIVE_INFINITY : camera.subtract(hit.point()).dot(hit.normal());
+        if (SpellContours.inside(offset, axis, length, radius, clearance)) voidOpacity = Math.max(voidOpacity, alpha);
+    }
+
     private static float computeZoltraakLargeRadius(double d, double totalLen, float bellR, float timeSec, boolean expanding) {
         double x = Mth.clamp(d / Math.max(totalLen, 1.0), 0.0, 1.0);
         double ratio = Math.clamp(com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_CYLINDER_RADIUS.get()
@@ -2572,8 +2606,8 @@ public class SpellEffectRenderer {
             float r0 = computeZoltraakLargeRadius(d0, totalLen, bellR, timeSec, expanding);
             float r1 = computeZoltraakLargeRadius(d1, totalLen, bellR, timeSec, expanding);
             if (shield) {
-                r0 = (float)SpellContours.contact(r0, totalLen - d0, bellR);
-                r1 = (float)SpellContours.contact(r1, totalLen - d1, bellR);
+                r0 = (float)SpellContours.contact(r0, totalLen - d0, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get());
+                r1 = (float)SpellContours.contact(r1, totalLen - d1, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get());
             }
             Vec3 c0 = start.add(look.scale(d0));
             Vec3 c1 = start.add(look.scale(d1));
@@ -2611,8 +2645,8 @@ public class SpellEffectRenderer {
         float rStart = computeZoltraakLargeRadius(0.0, totalLen, bellR, timeSec, expanding);
         float rEnd = computeZoltraakLargeRadius(totalLen, totalLen, bellR, timeSec, expanding);
         if (shield) {
-            rStart = (float)SpellContours.contact(rStart, totalLen, bellR);
-            rEnd = (float)SpellContours.contact(rEnd, 0, bellR);
+            rStart = (float)SpellContours.contact(rStart, totalLen, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get());
+            rEnd = (float)SpellContours.contact(rEnd, 0, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get());
         }
         Vec3 backN = look.scale(-1.0);
         int bnx = Mth.clamp((int) ((backN.x * 0.5 + 0.5) * 255.0), 0, 255);
@@ -2935,7 +2969,7 @@ public class SpellEffectRenderer {
             Vec3 ringPos = start.add(look.scale(d));
             float ringR = computeZoltraakLargeRadius(d, totalLen, bellR, timeSec, false) * 1.20f;
             if (contact != null && totalLen >= start.distanceTo(contact.axisPoint()) - .05)
-                ringR = (float)SpellContours.contact(ringR, totalLen - d, bellR);
+                ringR = (float)SpellContours.contact(ringR, totalLen - d, com.frieren.magic.ModConfig.ZOLTRAAK_LARGE_HIT_RADIUS.get()*1.20);
             if (contact != null) {
                 double cosine = look.dot(contact.normal());
                 double extent = (ringR * 1.08) * Math.sqrt(Math.max(0, 1 - cosine * cosine)) + .15;
